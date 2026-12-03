@@ -83,6 +83,7 @@ with check (
     select 1 from public.eventi_buonacaccia e
     where e.id = evento_id and upper(trim(e.branca)) in ('R/S', 'RS')
   )
+  and coalesce(stato_iscrizione, 'Iscritto') in ('Interessato', 'Iscritto', 'Rinunciato')
   and coalesce(quota_pagata, false) = false
   and metodo_pagamento is null
 );
