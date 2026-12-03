@@ -1,5 +1,6 @@
 import { requireRole, requireRSUser, authorizationErrorResponse } from '@/lib/security/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { resolveAnnualYear } from '@/lib/annualRoster/server'
 
 export const dynamic = 'force-dynamic'
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -23,6 +24,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const { data: current, error: currentError } = await db.from('riunioni_reparto').select('id,anno_scout,data').eq('id', id).maybeSingle()
     if (currentError || !current) throw new Error('Riunione non trovata')
     if (isRS) {
+      const activeYear = await resolveAnnualYear()
+      if (current.anno_scout !== activeYear) throw new Error('Puoi aggiornare soltanto le presenze dell’anno scout corrente')
       if (!input || typeof input !== 'object' || Object.keys(input).some(key => key !== 'presenze')) throw new Error('L’account R/S può modificare soltanto le presenze')
       if (!Array.isArray(input.presenze) || input.presenze.length > 500) throw new Error('Elenco presenze non valido')
       for (const row of input.presenze) {
