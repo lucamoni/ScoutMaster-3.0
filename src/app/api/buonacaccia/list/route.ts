@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server'
-import { authorizationErrorResponse, requireAuthenticatedUser } from '@/lib/security/auth'
+import { authorizationErrorResponse, requireApplicationUser } from '@/lib/security/auth'
 import { getAppRole } from '@/lib/security/roles'
 import { fetchBuonaCacciaHtml } from '@/lib/security/safeFetch'
 import { BUONACACCIA_ORIGIN, parseEventCatalog } from '@/lib/buonacaccia'
 
 export async function GET(req: Request) {
   try {
-    const user = await requireAuthenticatedUser()
+    const { user } = await requireApplicationUser()
     const isRS = getAppRole(user, process.env.ADMIN_EMAILS || '') === 'rs'
     const type = new URL(req.url).searchParams.get('type') || 'EG'
     if (!['EG', 'CAPI', 'RS'].includes(type) || (isRS && type !== 'RS')) return NextResponse.json({ error: 'Categoria non valida' }, { status: 400 })
