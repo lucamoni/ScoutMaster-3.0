@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CalendarDays, ClipboardCheck, Plus, Pencil, Trash2, Users, Check, X, Save, Search, Loader2, BarChart3, ListChecks } from 'lucide-react'
+import { CalendarDays, ClipboardCheck, Plus, Pencil, Trash2, Users, X, Save, Search, Loader2, BarChart3, ListChecks } from 'lucide-react'
 import { toast } from 'sonner'
 
 type Attendance = { id: string; riunione_id: string; ragazzo_id: string; nome: string; cognome: string; squadriglia: string; presente: boolean }
