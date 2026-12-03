@@ -63,7 +63,6 @@ with check (
     where e.id = evento_id and upper(trim(e.branca)) in ('R/S', 'RS')
   )
   and coalesce(stato_iscrizione, 'Iscritto') in ('Interessato', 'Iscritto', 'Rinunciato')
-  and coalesce(stato_iscrizione, 'Iscritto') in ('Interessato', 'Iscritto', 'Rinunciato')
   and coalesce(quota_pagata, false) = false
   and metodo_pagamento is null
 );
@@ -77,6 +76,7 @@ using (
 )
 with check (
   auth.jwt()->'app_metadata'->>'role' = 'rs'
+  and coalesce(auth.jwt()->'app_metadata'->>'disabled', 'false') <> 'true'
   and user_id = (select auth.uid())
   and ragazzo_id is null
   and exists (
