@@ -1,6 +1,6 @@
 import { requireRole, authorizationErrorResponse } from '@/lib/security/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { canManageSystem, getAppRole, getStaffRole, hasTreasurerQualification } from '@/lib/security/roles'
+import { getAppRole, hasTreasurerQualification } from '@/lib/security/roles'
 import { parseUserInput, UserInputError } from '@/lib/security/userManagement'
 import type { User } from '@supabase/supabase-js'
 
