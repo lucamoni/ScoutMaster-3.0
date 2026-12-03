@@ -170,15 +170,17 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
 
   const deriveEventMetadata = (title: string, hintBranca?: 'EG' | 'CAPI' | 'RS', hintCategoria?: string) => {
     const upper = title.toUpperCase()
-    let branca: 'EG' | 'CAPI' = hintBranca || 'EG'
+    let branca: 'EG' | 'CAPI' | 'RS' = hintBranca || 'EG'
     let categoria = hintCategoria || 'Specialita'
 
-    if (hintBranca === 'CAPI' || upper.includes('CFT') || upper.includes('CFM') || upper.includes('CFA') || upper.includes('ROSS') || upper.includes('CAPI') || upper.includes('FORMAZIONE') || upper.includes('TIROCINANTI')) {
+    if (hintBranca === 'RS' || upper.includes('ROSS')) {
+      branca = 'RS'
+      categoria = hintCategoria || (upper.includes('ROSS') ? 'ROSS' : 'Altro')
+    } else if (hintBranca === 'CAPI' || upper.includes('CFT') || upper.includes('CFM') || upper.includes('CFA') || upper.includes('CAPI') || upper.includes('FORMAZIONE') || upper.includes('TIROCINANTI')) {
       branca = 'CAPI'
       if (upper.includes('CFT') || upper.includes('TIROCINANTI') || hintCategoria === 'CFT') categoria = 'CFT'
       else if (upper.includes('CFM') || hintCategoria === 'CFM') categoria = 'CFM'
       else if (upper.includes('CFA') || hintCategoria === 'CFA') categoria = 'CFA'
-      else if (upper.includes('ROSS')) categoria = 'Altro'
       else categoria = hintCategoria && hintCategoria !== 'Specialita' ? hintCategoria : 'CFT'
     } else {
       branca = 'EG'
@@ -187,7 +189,6 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
       else if (upper.includes('ESTIVO')) categoria = 'Specialita'
       else categoria = hintCategoria || 'Specialita'
     }
-
     return { branca, categoria }
   }
 
