@@ -1,10 +1,10 @@
-import {requireAuthenticatedUser,AuthorizationError} from '@/lib/security/auth'
+import {requireApplicationUser,AuthorizationError} from '@/lib/security/auth'
 import {createAdminClient} from '@/lib/supabase/admin'
 import {failure,reply,sameOrigin} from '@/lib/issuedReceipts/server'
 import {freshUser,authorizedRequest} from '@/lib/reimbursements/server'
 import {validId,validDate,canValidateReimbursement} from '@/lib/reimbursements/model'
 export async function PATCH(request:Request,{params}:{params:Promise<{id:string}>}){try{
- const user=await freshUser(await requireAuthenticatedUser());sameOrigin(request);const id=validId((await params).id),input=await request.json(),manager=canValidateReimbursement(user,process.env.ADMIN_EMAILS||'')
+ const user=await freshUser((await requireApplicationUser()).user);sameOrigin(request);const id=validId((await params).id),input=await request.json(),manager=canValidateReimbursement(user,process.env.ADMIN_EMAILS||'')
  if(input.confirm!==true)throw Error('Conferma l’operazione prima di procedere')
  const row=await authorizedRequest(id,user);const db=createAdminClient()
  if(input.action==='confirm'){
