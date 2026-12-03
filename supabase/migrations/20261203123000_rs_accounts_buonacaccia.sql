@@ -175,6 +175,8 @@ create policy "Staff full access registro_spese" on public.registro_spese
   for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
 
 -- Remove every legacy authenticated-user policy for private file buckets.
+-- This legacy anon ALL policy accidentally allowed access to every bucket except scontrini.
+drop policy if exists "Block anonymous receipt access" on storage.objects;
 drop policy if exists "Authenticated receipt access" on storage.objects;
 drop policy if exists "Accesso in lettura scontrini per staff" on storage.objects;
 drop policy if exists "Caricamento scontrini per staff" on storage.objects;
