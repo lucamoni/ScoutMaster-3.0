@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto'
-import {requireAuthenticatedUser} from '@/lib/security/auth'
+import {requireApplicationUser,requireAuthenticatedUser} from '@/lib/security/auth'
 import {createAdminClient} from '@/lib/supabase/admin'
 import {failure,reply,sameOrigin} from '@/lib/issuedReceipts/server'
 import {validateReceiptFile} from '@/lib/receipts'
@@ -9,7 +9,7 @@ import {advanceOptions,freshUser,staffOptions} from '@/lib/reimbursements/server
 import {parseStaffExpense} from '@/lib/staffAdvances/model'
 import {listStaffShares} from '@/lib/staffAdvances/server'
 export const dynamic='force-dynamic'
-export async function GET(){try{const user=await freshUser(await requireAuthenticatedUser());const canManage=canValidateReimbursement(user,process.env.ADMIN_EMAILS||''),isRS=getAppRole(user,process.env.ADMIN_EMAILS||'')==='rs';return reply({shares:await listStaffShares(user),users:canManage?await advanceOptions():[],canManage,canReturn:isRS})}catch(e){return failure(e)}}
+export async function GET(){try{const user=await freshUser((await requireApplicationUser()).user);const canManage=canValidateReimbursement(user,process.env.ADMIN_EMAILS||''),isRS=getAppRole(user,process.env.ADMIN_EMAILS||'')==='rs';return reply({shares:await listStaffShares(user),users:canManage?await advanceOptions():[],canManage,canReturn:isRS})}catch(e){return failure(e)}}
 export async function POST(request:Request){try{
  const user=await freshUser(await requireAuthenticatedUser());sameOrigin(request)
  if(!canValidateReimbursement(user,process.env.ADMIN_EMAILS||''))return reply({error:'Solo admin e tesoriere possono registrare anticipi della cassa'},403)
