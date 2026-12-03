@@ -9,7 +9,7 @@ import {freshUser,staffOptions,listRequests} from '@/lib/reimbursements/server'
 export const dynamic='force-dynamic'
 export async function GET(){try{const user=await freshUser((await requireApplicationUser()).user);const isRS=getAppRole(user,process.env.ADMIN_EMAILS||'')==='rs';return reply({requests:await listRequests(user),users:isRS?[]:await staffOptions(),canValidate:canValidateReimbursement(user,process.env.ADMIN_EMAILS||'')})}catch(e){return failure(e)}}
 export async function POST(request:Request){try{
- const user=await freshUser(await requireAuthenticatedUser());sameOrigin(request)
+ const user=await freshUser((await requireApplicationUser()).user);sameOrigin(request)
  if(Number(request.headers.get('content-length')||0)>4000000)throw Error('Allegato troppo grande: massimo 3 MB')
  const form=await request.formData(),isRS=getAppRole(user,process.env.ADMIN_EMAILS||'')==='rs',data=parseRequest({...Object.fromEntries(form),beneficiary:isRS?user.id:form.get('beneficiary')});const options=isRS?[]:await staffOptions(),beneficiary=isRS?{id:user.id,name:typeof user.user_metadata?.name==='string'&&user.user_metadata.name.trim()?user.user_metadata.name.trim():user.email||'Utente R/S'}:options.find(u=>u.id===data.beneficiary);if(!beneficiary)throw Error('Scegli un utente attivo per il rimborso')
  const creator={id:user.id,name:typeof user.user_metadata?.name==='string'&&user.user_metadata.name.trim()?user.user_metadata.name.trim():user.email||'Utente'};
