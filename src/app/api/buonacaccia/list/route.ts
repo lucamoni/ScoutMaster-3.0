@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { authorizationErrorResponse, requireAuthenticatedUser }
-import { getAppRole } from '@/lib/security/roles' from '@/lib/security/auth'
+import { authorizationErrorResponse, requireAuthenticatedUser } from '@/lib/security/auth'
+import { getAppRole } from '@/lib/security/roles'
 import { fetchBuonaCacciaHtml } from '@/lib/security/safeFetch'
 import { BUONACACCIA_ORIGIN, parseEventCatalog } from '@/lib/buonacaccia'
 
