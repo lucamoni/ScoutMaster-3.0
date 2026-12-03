@@ -431,7 +431,7 @@ export function AppShell({ children, selectedYear, availableYears, canManageSett
           <Menu className="h-5 w-5" />
           <span className="text-[11px] leading-none">Menu</span>
         </button>
-      </nav>
+      </nav>}
 
       {!isRS && <CassaBot key={selectedYear} />}
       <Toaster richColors position="top-center" />
