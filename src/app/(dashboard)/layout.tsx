@@ -1,4 +1,5 @@
 import { getUserRole } from '@/lib/security/auth'
+import { getAppRole } from '@/lib/security/roles'
 import { canManageSystem } from '@/lib/security/roles'
 import { AppShell } from '@/components/layout/AppShell'
 import { createClient } from '@/lib/supabase/server'
@@ -25,9 +26,11 @@ export default async function DashboardLayout({
   const { data: claimsData, error: claimsError } = await supabase.auth.getClaims()
   const user = claimsData?.claims as AuthClaims | undefined
 
-  if (claimsError || !user || !getUserRole(user)) {
+  if (claimsError || !user || !getAppRole(user)) {
     redirect('/login')
   }
+
+  const isRS = getAppRole(user) === 'rs'
 
   const [{ data: settings }, { data: oldestMovement }, { data: oldestQuote }, { data: oldestEvent }, { data: oldestRoster }] = await Promise.all([
     supabase.from('impostazioni').select('chiave,valore'),
@@ -50,7 +53,7 @@ export default async function DashboardLayout({
   const availableYears = Array.from({ length: last - first + 1 }, (_, index) => `${last - index}-${last - index + 1}`)
 
   return (
-    <AppShell userName={typeof user.user_metadata?.name === 'string' && user.user_metadata.name.trim() ? user.user_metadata.name.trim() : typeof user.email === 'string' ? user.email.split('@')[0] : 'Capo'} canManageSettings={canManageSystem(getUserRole(user))} selectedYear={selectedYear} availableYears={availableYears}>
+    <AppShell userName={typeof user.user_metadata?.name === 'string' && user.user_metadata.name.trim() ? user.user_metadata.name.trim() : typeof user.email === 'string' ? user.email.split('@')[0] : 'Utente'} isRS={isRS} canManageSettings={canManageSystem(getUserRole(user))} selectedYear={selectedYear} availableYears={availableYears}>
       {children}
     </AppShell>
   )
