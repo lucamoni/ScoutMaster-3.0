@@ -128,6 +128,7 @@ create policy "Staff full access documenti" on public.documenti
   for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
 
 drop policy if exists "Authenticated access on eventi" on public.eventi;
+drop policy if exists "Staff Access" on public.eventi;
 create policy "Staff full access eventi" on public.eventi
   for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
 
@@ -145,6 +146,7 @@ create policy "Staff full access modelli_documenti" on public.modelli_documenti
   for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
 
 drop policy if exists "Authenticated access on partecipazioni_eventi" on public.partecipazioni_eventi;
+drop policy if exists "Staff Access" on public.partecipazioni_eventi;
 create policy "Staff full access partecipazioni_eventi" on public.partecipazioni_eventi
   for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
 
@@ -153,10 +155,12 @@ create policy "Staff full access pattuglie" on public.pattuglie
   for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
 
 drop policy if exists "Authenticated access on quote_mensili" on public.quote_mensili;
+drop policy if exists "Staff Access" on public.quote_mensili;
 create policy "Staff full access quote_mensili" on public.quote_mensili
   for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
 
 drop policy if exists "Authenticated access on ragazzi" on public.ragazzi;
+drop policy if exists "Staff Access" on public.ragazzi;
 create policy "Staff full access ragazzi" on public.ragazzi
   for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
 
