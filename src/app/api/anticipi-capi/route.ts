@@ -15,7 +15,7 @@ export async function POST(request:Request){try{
  if(!canValidateReimbursement(user,process.env.ADMIN_EMAILS||''))return reply({error:'Solo admin e tesoriere possono registrare anticipi della cassa'},403)
  if(Number(request.headers.get('content-length')||0)>4000000)throw Error('Allegato troppo grande: massimo 3 MB')
  const form=await request.formData(),payload=JSON.parse(String(form.get('payload')||'{}'));if(payload.confirmed!==true)throw Error('Conferma che la cassa abbia già pagato questa spesa')
- const data=parseStaffExpense(payload),options=await staffOptions(),creator=options.find(u=>u.id===user.id)
+ const data=parseStaffExpense(payload),options=await advanceOptions(),creator=options.find(u=>u.id===user.id)
  if(!creator)throw Error('Account non abilitato')
  const shares=data.shares.map(s=>{const staff=options.find(u=>u.id===s.id);if(!staff)throw Error('Scegli utenti attivi per le quote');return{id:staff.id,name:staff.name,quota:s.quota/100}})
  const file=form.get('file');let bytes:Uint8Array|null=null,contentType='',filename:string|null=null,path:string|null=null
