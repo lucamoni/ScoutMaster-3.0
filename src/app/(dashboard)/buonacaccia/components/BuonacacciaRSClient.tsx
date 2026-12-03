@@ -30,11 +30,11 @@ export default function BuonacacciaRSClient({ eventi: initialEvents, candidature
       } else {
         const { data: authData, error: authError } = await db.auth.getUser()
         if (authError || !authData.user) throw new Error('Sessione non valida: accedi nuovamente')
-        const row = { id: crypto.randomUUID(), evento_id:event.id, ragazzo_id:null, user_id:authData.user.id, stato_iscrizione:'Iscritto', quota_pagata:false, metodo_pagamento:null, data_candidatura:new Date().toISOString(), note:null }
+        const row = { id: crypto.randomUUID(), evento_id:event.id, ragazzo_id:null, user_id:authData.user.id, stato_iscrizione:'Interessato', quota_pagata:false, metodo_pagamento:null, data_candidatura:new Date().toISOString(), note:null }
         const { error } = await db.from('candidature_buonacaccia').insert(row)
         if (error) throw error
         setCandidatures(rows => [...rows,{ id:row.id,evento_id:event.id,user_id:row.user_id,stato_iscrizione:row.stato_iscrizione,data_candidatura:row.data_candidatura }])
-        toast.success('Candidatura inviata')
+        toast.success('Candidatura inviata allo staff')
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Operazione non riuscita')
@@ -50,7 +50,7 @@ export default function BuonacacciaRSClient({ eventi: initialEvents, candidature
       {events.map(event => {
         const own = candidatures.find(item => item.evento_id === event.id)
         return <article key={event.id} className="flex flex-col rounded-xl border bg-white p-4 shadow-sm">
-          <div className="flex items-start justify-between gap-2"><span className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800">{event.categoria || 'Evento R/S'}</span>{own && <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700"><CheckCircle2 className="h-4 w-4"/> Iscritto</span>}</div>
+          <div className="flex items-start justify-between gap-2"><span className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800">{event.categoria || 'Evento R/S'}</span>{own && <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700"><CheckCircle2 className="h-4 w-4"/> Candidatura inviata</span>}</div>
           <h2 className="mt-3 text-lg font-bold text-slate-900">{event.titolo}</h2>
           <div className="mt-3 space-y-2 text-sm text-slate-600">
             <div className="flex items-center gap-2"><CalendarDays className="h-4 w-4 shrink-0"/><span>{dateLabel(event.data_inizio)}{event.data_fine ? ' – '+dateLabel(event.data_fine) : ''}</span></div>
@@ -61,7 +61,7 @@ export default function BuonacacciaRSClient({ eventi: initialEvents, candidature
           <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-4 mt-4">
             {event.url_evento && <a className="text-sm text-blue-700 underline" href={event.url_evento} target="_blank" rel="noopener noreferrer">Dettagli evento</a>}
             <Button className="ml-auto" variant={own ? 'outline' : 'default'} disabled={busy === event.id} onClick={() => void toggle(event)}>
-              {busy === event.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}{own ? 'Annulla iscrizione' : 'Partecipa'}
+              {busy === event.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}{own ? 'Annulla candidatura' : 'Invia candidatura'}
             </Button>
           </div>
         </article>
