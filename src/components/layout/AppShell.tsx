@@ -320,7 +320,7 @@ export function AppShell({ children, selectedYear, availableYears, canManageSett
             {/* Mobile Cash Summary inside menu */}
             <p className="px-6 pt-3 text-sm font-semibold text-white break-words">Ciao, {userName} 👋</p>
             <LogoutButton />
-            <div className="p-4 bg-agesci-blue-light/50 border-b border-agesci-blue-light space-y-2">
+            {!isRS && <div className="p-4 bg-agesci-blue-light/50 border-b border-agesci-blue-light space-y-2">
               <div className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Saldi Live</div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="bg-emerald-950/60 border border-emerald-500/30 rounded-lg p-2.5 flex flex-col">
@@ -332,7 +332,7 @@ export function AppShell({ children, selectedYear, availableYears, canManageSett
                   <span className="text-sm font-bold text-sky-200 tabular-nums">{formatCurrency(saldi.banca)}</span>
                 </div>
               </div>
-            </div>
+            </div>}
 
             <div className="p-4 space-y-2 flex-1">
               {navGroups.map((group, idx) => (
