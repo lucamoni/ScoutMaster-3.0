@@ -1,6 +1,7 @@
 import { getAnnualBoys } from '@/lib/annualRoster/server'
 import { getWorkingYear } from '@/lib/workingYear'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { BuonacacciaClient } from './components/BuonacacciaClient'
 import BuonacacciaRSClient from './components/BuonacacciaRSClient'
 
@@ -24,11 +25,21 @@ export default async function BuonacacciaPage() {
   ])
 
   const ragazziMap = new Map((ragazziRes.data || []).map((r: any) => [r.id, r]))
+  const rsUserNames = new Map<string, string>()
+  const rsUserIds = [...new Set((candRes.data || []).map((c: any) => c.user_id).filter((id: unknown): id is string => typeof id === 'string'))]
+  if (rsUserIds.length) {
+    const admin = createAdminClient()
+    await Promise.all(rsUserIds.map(async id => {
+      const { data } = await admin.auth.admin.getUserById(id)
+      if (data.user) rsUserNames.set(id, typeof data.user.user_metadata?.name === 'string' ? data.user.user_metadata.name : data.user.email || 'Account R/S')
+    }))
+  }
 
   const mappedCandidature = (candRes.data || []).map((c: any) => {
     const rag = ragazziMap.get(c.ragazzo_id)
     return {
       ...c,
+      user_name: c.user_id ? rsUserNames.get(c.user_id) || 'Account R/S' : null,
       ragazzi: rag ? {
         nome: rag.nome,
         cognome: rag.cognome,
