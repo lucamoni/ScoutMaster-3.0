@@ -42,7 +42,7 @@ import { LogoutButton } from '@/components/layout/LogoutButton'
 import { CENSUS_INCOME_SETTING } from '@/lib/utils/censusAccounting'
 import { WORKING_YEAR_COOKIE, workingYearSettings } from '@/lib/utils/workingYear'
 
-export function AppShell({ children, selectedYear, availableYears, canManageSettings, userName }: { children: React.ReactNode; selectedYear: string; availableYears: string[]; canManageSettings: boolean; userName: string }) {
+export function AppShell({ children, selectedYear, availableYears, canManageSettings, userName, isRS = false }: { children: React.ReactNode; selectedYear: string; availableYears: string[]; canManageSettings: boolean; userName: string; isRS?: boolean }) {
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -50,6 +50,7 @@ export function AppShell({ children, selectedYear, availableYears, canManageSett
   const [saldi, setSaldi] = useState({ cassa: 0, banca: 0 })
 
   useEffect(() => {
+    if (isRS) return
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
     const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
@@ -88,9 +89,16 @@ export function AppShell({ children, selectedYear, availableYears, canManageSett
       window.removeEventListener('accounting-settings-changed', fetchSaldi)
       supabase.removeChannel(channel)
     }
-  }, [pathname, selectedYear])
+  }, [pathname, selectedYear, isRS])
 
-  const navGroups = [
+  const navGroups = isRS ? [
+    { groupLabel: 'Area Rover e Scolte', links: [
+      { name: 'Presenze riunioni', href: '/riunioni-reparto', icon: ClipboardCheck },
+      { name: 'BuonaCaccia R/S', href: '/buonacaccia', icon: Compass },
+      { name: 'I miei rimborsi', href: '/cassa/rimborsi', icon: Wallet },
+      { name: 'Da restituire alla cassa', href: '/cassa/anticipi-capi', icon: Banknote },
+    ] }
+  ] : [
     {
       groupLabel: 'Reparto',
       links: [
@@ -269,8 +277,8 @@ export function AppShell({ children, selectedYear, availableYears, canManageSett
             </div>
           </div>
 
-          {/* Indicatori Cassa Live (Mini-Widget con Icone Premium) */}
-          <div className="hidden lg:flex items-center gap-3">
+          {/* Indicatori Cassa Live (solo staff) */}
+          {!isRS && <div className="hidden lg:flex items-center gap-3">
             <Link href="/cassa" className="flex items-center gap-2 bg-emerald-50 hover:bg-emerald-100/80 text-emerald-800 border border-emerald-200/90 px-3 py-1.5 rounded-lg transition-colors text-xs shadow-2xs group">
               <Banknote className="h-4 w-4 text-emerald-600 group-hover:scale-110 transition-transform" />
               <span className="font-medium text-slate-600">Cassa:</span>
@@ -281,7 +289,7 @@ export function AppShell({ children, selectedYear, availableYears, canManageSett
               <span className="font-medium text-slate-600">Banca:</span>
               <span className="font-bold tabular-nums text-sky-900">{formatCurrency(saldi.banca)}</span>
             </Link>
-          </div>
+          </div>}
         </header>
 
         {/* Main Content Area */}
@@ -419,7 +427,7 @@ export function AppShell({ children, selectedYear, availableYears, canManageSett
         </button>
       </nav>
 
-      <CassaBot key={selectedYear} />
+      {!isRS && <CassaBot key={selectedYear} />}
       <Toaster richColors position="top-center" />
     </div>
   )
