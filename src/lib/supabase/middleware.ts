@@ -1,4 +1,4 @@
-import { getStaffRole, canManageSystem } from '@/lib/security/roles'
+import { getAppRole, getStaffRole, canManageSystem } from '@/lib/security/roles'
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
@@ -60,22 +60,35 @@ export async function updateSession(request: NextRequest) {
     )
   }
 
-  const role = user ? getStaffRole(user, process.env.ADMIN_EMAILS || '') : null
-  const isAuthRoute = request.nextUrl.pathname.startsWith('/login')
+  const appRole = user ? getAppRole(user, process.env.ADMIN_EMAILS || '') : null
+  const staffRole = user ? getStaffRole(user, process.env.ADMIN_EMAILS || '') : null
+  const isRS = appRole === 'rs'
+  const pathname = request.nextUrl.pathname
+  const isAuthRoute = pathname.startsWith('/login')
 
-  if ((!user || !role) && !isAuthRoute) {
+  if ((!user || !appRole) && !isAuthRoute) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return NextResponse.redirect(url)
   }
 
-  if (user && role && isAuthRoute) {
+  if (user && appRole && isAuthRoute) {
     const url = request.nextUrl.clone()
-    url.pathname = '/'
+    url.pathname = isRS ? '/riunioni-reparto' : '/'
     return NextResponse.redirect(url)
   }
 
-  if (user && role && request.nextUrl.pathname.startsWith('/impostazioni') && !canManageSystem(role)) {
+  if (user && isRS) {
+    const allowed = ['/riunioni-reparto', '/buonacaccia', '/cassa/rimborsi', '/cassa/anticipi-capi', '/api/riunioni-reparto', '/api/buonacaccia/list', '/api/rimborsi', '/api/anticipi-capi']
+    if (!allowed.some(path => pathname === path || pathname.startsWith(path + '/'))) {
+      const url = request.nextUrl.clone()
+      url.pathname = '/riunioni-reparto'
+      url.search = ''
+      return NextResponse.redirect(url)
+    }
+  }
+
+  if (user && staffRole && pathname.startsWith('/impostazioni') && !canManageSystem(staffRole)) {
     const url = request.nextUrl.clone()
     url.pathname = '/'
     return NextResponse.redirect(url)

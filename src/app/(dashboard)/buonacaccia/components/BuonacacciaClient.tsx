@@ -45,6 +45,7 @@ type Candidatura = {
   quota_pagata?: boolean | null
   note?: string | null
   ragazzi?: { nome: string, cognome: string, telefono_ragazzo: string | null, genitore_1_telefono: string | null, genitore_2_telefono: string | null } | null
+  user_name?: string | null
   [key: string]: any
 }
 type Ragazzo = Database['public']['Tables']['ragazzi']['Row']
@@ -77,8 +78,8 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
   const [catalogError, setCatalogError] = useState<string | null>(null)
   const [fetchedEvents, setFetchedEvents] = useState<CatalogEvent[]>([])
   const [isFetchingList, setIsFetchingList] = useState(false)
-  const [activeTab, setActiveTab] = useState<'eg' | 'capi'>('eg')
-  const [linkModalTab, setLinkModalTab] = useState<'EG' | 'CAPI'>('EG')
+  const [activeTab, setActiveTab] = useState<'eg' | 'capi' | 'rs'>('eg')
+  const [linkModalTab, setLinkModalTab] = useState<'EG' | 'CAPI' | 'RS'>('EG')
   
   // Nuovo candidato
   const [newCandidatoId, setNewCandidatoId] = useState<string>('')
@@ -93,12 +94,16 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
       if (eventiRes.data) {
         const cleanedEventi = (eventiRes.data as unknown as Evento[]).map(ev => {
           const upper = (ev.titolo || '').toUpperCase()
+          const isRSEvent = ev.branca === 'R/S' || ev.branca === 'RS' || upper.includes('ROSS')
+          if (isRSEvent) {
+            if (ev.branca !== 'R/S') supabase.from('eventi_buonacaccia' as any).update({ branca: 'R/S' }).eq('id', ev.id).then(() => {})
+            return { ...ev, branca: 'R/S' }
+          }
           const isCapiEvent = (
             ev.branca === 'CAPI' ||
             upper.includes('CFT') ||
             upper.includes('CFM') ||
             upper.includes('CFA') ||
-            upper.includes('ROSS') ||
             upper.includes('TIROCINANTI') ||
             upper.includes('FORMAZIONE')
           )
@@ -141,7 +146,7 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
     }
   }, [supabase, ragazzi])
 
-  const fetchEventList = async (type: 'EG' | 'CAPI') => {
+  const fetchEventList = async (type: 'EG' | 'CAPI' | 'RS') => {
     const requestId = ++catalogRequest.current
     setIsFetchingList(true)
     setCatalogError(null)
@@ -164,17 +169,19 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
     }
   }
 
-  const deriveEventMetadata = (title: string, hintBranca?: 'EG' | 'CAPI', hintCategoria?: string) => {
+  const deriveEventMetadata = (title: string, hintBranca?: 'EG' | 'CAPI' | 'RS', hintCategoria?: string) => {
     const upper = title.toUpperCase()
-    let branca: 'EG' | 'CAPI' = hintBranca || 'EG'
+    let branca: 'EG' | 'CAPI' | 'RS' = hintBranca || 'EG'
     let categoria = hintCategoria || 'Specialita'
 
-    if (hintBranca === 'CAPI' || upper.includes('CFT') || upper.includes('CFM') || upper.includes('CFA') || upper.includes('ROSS') || upper.includes('CAPI') || upper.includes('FORMAZIONE') || upper.includes('TIROCINANTI')) {
+    if (hintBranca === 'RS' || upper.includes('ROSS')) {
+      branca = 'RS'
+      categoria = hintCategoria || (upper.includes('ROSS') ? 'ROSS' : 'Altro')
+    } else if (hintBranca === 'CAPI' || upper.includes('CFT') || upper.includes('CFM') || upper.includes('CFA') || upper.includes('CAPI') || upper.includes('FORMAZIONE') || upper.includes('TIROCINANTI')) {
       branca = 'CAPI'
       if (upper.includes('CFT') || upper.includes('TIROCINANTI') || hintCategoria === 'CFT') categoria = 'CFT'
       else if (upper.includes('CFM') || hintCategoria === 'CFM') categoria = 'CFM'
       else if (upper.includes('CFA') || hintCategoria === 'CFA') categoria = 'CFA'
-      else if (upper.includes('ROSS')) categoria = 'Altro'
       else categoria = hintCategoria && hintCategoria !== 'Specialita' ? hintCategoria : 'CFT'
     } else {
       branca = 'EG'
@@ -183,7 +190,6 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
       else if (upper.includes('ESTIVO')) categoria = 'Specialita'
       else categoria = hintCategoria || 'Specialita'
     }
-
     return { branca, categoria }
   }
 
@@ -199,7 +205,7 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
     directTitle?: string, 
     directLuogo?: string,
     directCategoria?: string,
-    directBranca?: 'EG' | 'CAPI',
+    directBranca?: 'EG' | 'CAPI' | 'RS',
     directEvent?: CatalogEvent
   ) => {
     const targetUrl = typeof urlParam === 'string' ? urlParam : importUrl
@@ -209,7 +215,7 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
     }
     setIsImporting(true)
     try {
-      const activeCategoryHint: 'EG' | 'CAPI' = directBranca || ((isLinkModalOpen && linkModalTab === 'CAPI') || (!isLinkModalOpen && activeTab === 'capi') ? 'CAPI' : 'EG')
+      const activeCategoryHint: 'EG' | 'CAPI' | 'RS' = directBranca || ((isLinkModalOpen && linkModalTab === 'RS') || (!isLinkModalOpen && activeTab === 'rs') ? 'RS' : ((isLinkModalOpen && linkModalTab === 'CAPI') || (!isLinkModalOpen && activeTab === 'capi') ? 'CAPI' : 'EG'))
       const derivedMeta = deriveEventMetadata(directTitle || '', activeCategoryHint, directCategoria)
       const parsedDates = directEvent ? { data_inizio: directEvent.data_inizio, data_fine: directEvent.data_fine, regione: directEvent.regione } : {}
 
@@ -251,7 +257,9 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
 
       // Se eravamo nella tab Formazione Capi o l'evento è per Capi, garantisci branca: 'CAPI'
       const titleUpper = (eventPayload.titolo || directTitle || '').toUpperCase()
-      const isCapiEvent = activeCategoryHint === 'CAPI' || titleUpper.includes('CFT') || titleUpper.includes('CFM') || titleUpper.includes('CFA') || titleUpper.includes('ROSS') || titleUpper.includes('TIROCINANTI') || titleUpper.includes('FORMAZIONE')
+      const isRSEvent = activeCategoryHint === 'RS' || titleUpper.includes('ROSS')
+      const isCapiEvent = !isRSEvent && (activeCategoryHint === 'CAPI' || titleUpper.includes('CFT') || titleUpper.includes('CFM') || titleUpper.includes('CFA') || titleUpper.includes('TIROCINANTI') || titleUpper.includes('FORMAZIONE'))
+      if (isRSEvent) eventPayload.branca = 'R/S'
       if (isCapiEvent) {
         eventPayload.branca = 'CAPI'
         if (!eventPayload.categoria || eventPayload.categoria === 'Specialita' || eventPayload.categoria === 'Competenza') {
@@ -453,11 +461,11 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
           <p className="text-muted-foreground">Gestisci le iscrizioni agli eventi formativi e ai campi di specialità/competenza.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={() => { const category = activeTab === 'capi' ? 'CAPI' : 'EG'; setLinkModalTab(category); setIsLinkModalOpen(true); fetchEventList(category); }} className="gap-2">
+          <Button variant="outline" onClick={() => { const category = activeTab === 'capi' ? 'CAPI' : activeTab === 'rs' ? 'RS' : 'EG'; setLinkModalTab(category); setIsLinkModalOpen(true); fetchEventList(category); }} className="gap-2">
             <ExternalLink className="w-4 h-4" /> Esplora BuonaCaccia
           </Button>
           <Button onClick={() => { 
-            setEditingEvento(activeTab === 'capi' ? { branca: 'CAPI', categoria: 'CFT' } : { branca: 'EG', categoria: 'Specialita' }); 
+            setEditingEvento(activeTab === 'capi' ? { branca: 'CAPI', categoria: 'CFT' } : activeTab === 'rs' ? { branca: 'R/S', categoria: 'ROSS' } : { branca: 'EG', categoria: 'Specialita' }); 
             setImportUrl(''); 
             setIsEventoModalOpen(true); 
           }} className="gap-2">
@@ -466,10 +474,11 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
         </div>
       </div>
 
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'eg' | 'capi')} className="w-full">
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'eg' | 'capi' | 'rs')} className="w-full">
         <TabsList className="mb-4">
           <TabsTrigger value="eg" className="flex items-center gap-2"><Compass className="w-4 h-4"/> Eventi Ragazzi E/G</TabsTrigger>
           <TabsTrigger value="capi" className="flex items-center gap-2"><Users className="w-4 h-4"/> Formazione Capi</TabsTrigger>
+          <TabsTrigger value="rs" className="flex items-center gap-2"><Compass className="w-4 h-4"/> Eventi Rover e Scolte</TabsTrigger>
         </TabsList>
 
         <TabsContent value="eg" className="mt-0">
@@ -489,6 +498,16 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
               <div className="col-span-full py-12 text-center text-muted-foreground border border-dashed rounded-lg">Nessun corso formazione capi monitorato.</div>
             )}
             {eventi.filter(e => e.branca === 'CAPI').map(evento => (
+              <EventCard key={evento.id} evento={evento} getStatus={getEventStatus} onSelect={() => setSelectedEvento(evento)} onEdit={() => {setEditingEvento(evento); setIsEventoModalOpen(true);}} />
+            ))}
+          </div>
+        </TabsContent>
+        <TabsContent value="rs" className="mt-0">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {eventi.filter(e => e.branca === 'R/S' || e.branca === 'RS').length === 0 && (
+              <div className="col-span-full py-12 text-center text-muted-foreground border border-dashed rounded-lg">Nessun evento R/S monitorato. Importa dal catalogo Rover e Scolte.</div>
+            )}
+            {eventi.filter(e => e.branca === 'R/S' || e.branca === 'RS').map(evento => (
               <EventCard key={evento.id} evento={evento} getStatus={getEventStatus} onSelect={() => setSelectedEvento(evento)} onEdit={() => {setEditingEvento(evento); setIsEventoModalOpen(true);}} />
             ))}
           </div>
@@ -533,6 +552,7 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
                 <SelectContent>
                   <SelectItem value="EG">Esploratori e Guide</SelectItem>
                   <SelectItem value="CAPI">Comunità Capi</SelectItem>
+                  <SelectItem value="R/S">Rover e Scolte</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -547,6 +567,12 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
                       <SelectItem value="Specialita">Campo di Specialità</SelectItem>
                       <SelectItem value="Competenza">Campo di Competenza</SelectItem>
                       <SelectItem value="Piccole Orme">Piccole Orme</SelectItem>
+                    </>
+                  ) : editingEvento.branca === 'R/S' || editingEvento.branca === 'RS' ? (
+                    <>
+                      <SelectItem value="Bottega">Bottega</SelectItem>
+                      <SelectItem value="ROSS">ROSS</SelectItem>
+                      <SelectItem value="Altro">Altro / Evento R/S</SelectItem>
                     </>
                   ) : (
                     <>
@@ -684,7 +710,7 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
           </div>
 
           <div className="space-y-4">
-            <div className="flex gap-2 items-end">
+            {selectedEvento?.branca !== 'R/S' && <div className="flex gap-2 items-end">
               <div className="flex-1 space-y-2">
                 <Label>Aggiungi Candidato al Reparto</Label>
                 <Select value={newCandidatoId} onValueChange={(v) => setNewCandidatoId(v || '')}>
@@ -699,14 +725,14 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
               <Button onClick={handleAddCandidato} disabled={!newCandidatoId || isAddingCandidato} className="gap-2">
                 {isAddingCandidato ? <Loader2 className="w-4 h-4 animate-spin"/> : <Plus className="w-4 h-4"/>} Aggiungi
               </Button>
-            </div>
+            </div>}
 
             <div className="border rounded-md overflow-hidden">
               <div className="grid grid-cols-12 bg-muted p-3 text-xs font-semibold text-muted-foreground">
                 <div className="col-span-3">Candidato</div>
                 <div className="col-span-2">Stato</div>
                 <div className="col-span-3">Specialità / Note</div>
-                <div className="col-span-3 text-center">Rimborso ai Capi & Metodo</div>
+                <div className="col-span-3 text-center">Quota evento & metodo</div>
                 <div className="col-span-1 text-center">Azioni</div>
               </div>
               <div className="divide-y max-h-[40vh] overflow-y-auto">
@@ -715,8 +741,8 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
                 )}
                 {candidature.filter(c => c.evento_id === selectedEvento?.id).map(cand => (
                   <div key={cand.id} className="grid grid-cols-12 p-3 items-center gap-2 text-sm hover:bg-muted/10 transition-colors">
-                    <div className="col-span-3 font-medium truncate" title={`${cand.ragazzi?.nome} ${cand.ragazzi?.cognome}`}>
-                      {cand.ragazzi?.nome} {cand.ragazzi?.cognome}
+                    <div className="col-span-3 font-medium truncate" title={cand.ragazzi ? `${cand.ragazzi.nome} ${cand.ragazzi.cognome}` : cand.user_name || 'Account R/S'}>
+                      {cand.ragazzi ? `${cand.ragazzi.nome} ${cand.ragazzi.cognome}` : cand.user_name || 'Account R/S'}
                     </div>
                     <div className="col-span-2">
                       <Select value={cand.stato_iscrizione || ''} onValueChange={v => updateCandidatura(cand.id, 'stato_iscrizione', v)}>
@@ -794,10 +820,11 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
             </DialogDescription>
           </DialogHeader>
 
-          <Tabs value={linkModalTab === 'CAPI' ? 'capi_links' : 'eg_links'} onValueChange={(v) => { const newT = v === 'capi_links' ? 'CAPI' : 'EG'; setLinkModalTab(newT); fetchEventList(newT); }} className="w-full mt-4">
-            <TabsList className="grid w-full grid-cols-2">
+          <Tabs value={linkModalTab === 'CAPI' ? 'capi_links' : linkModalTab === 'RS' ? 'rs_links' : 'eg_links'} onValueChange={(v) => { const newT = v === 'capi_links' ? 'CAPI' : v === 'rs_links' ? 'RS' : 'EG'; setLinkModalTab(newT); fetchEventList(newT); }} className="w-full mt-4">
+            <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="eg_links">Eventi Ragazzi E/G</TabsTrigger>
               <TabsTrigger value="capi_links">Formazione Capi</TabsTrigger>
+              <TabsTrigger value="rs_links">Eventi R/S</TabsTrigger>
             </TabsList>
 
             <div className="mt-4">
@@ -808,8 +835,8 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
                 </div>
               ) : fetchedEvents.length === 0 ? (
                 <div className="p-6 text-center text-xs text-slate-500 border border-dashed rounded-lg">
-                  {catalogError || `Il catalogo ufficiale non pubblica eventi ${linkModalTab === 'CAPI' ? 'di Formazione Capi' : 'E/G'} al momento.`}
-                  <a className="mt-2 block text-blue-700 underline" href={`https://buonacaccia.agesci.it/Events.aspx?CID=${linkModalTab === 'CAPI' ? '4000000' : '2000000'}`} target="_blank" rel="noopener noreferrer">Controlla il catalogo ufficiale</a>
+                  {catalogError || `Il catalogo ufficiale non pubblica eventi ${linkModalTab === 'CAPI' ? 'di Formazione Capi' : linkModalTab === 'RS' ? 'R/S' : 'E/G'} al momento.`}
+                  <a className="mt-2 block text-blue-700 underline" href={`https://buonacaccia.agesci.it/Events.aspx?RID=&CID=${linkModalTab === 'CAPI' ? '4000000' : linkModalTab === 'RS' ? '3000000' : '2000000'}`} target="_blank" rel="noopener noreferrer">Controlla il catalogo ufficiale</a>
                 </div>
               ) : (
                 <div className="border rounded-md divide-y max-h-[50vh] overflow-y-auto bg-white">

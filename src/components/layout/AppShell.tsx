@@ -42,7 +42,7 @@ import { LogoutButton } from '@/components/layout/LogoutButton'
 import { CENSUS_INCOME_SETTING } from '@/lib/utils/censusAccounting'
 import { WORKING_YEAR_COOKIE, workingYearSettings } from '@/lib/utils/workingYear'
 
-export function AppShell({ children, selectedYear, availableYears, canManageSettings, userName }: { children: React.ReactNode; selectedYear: string; availableYears: string[]; canManageSettings: boolean; userName: string }) {
+export function AppShell({ children, selectedYear, availableYears, canManageSettings, userName, isRS = false }: { children: React.ReactNode; selectedYear: string; availableYears: string[]; canManageSettings: boolean; userName: string; isRS?: boolean }) {
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -50,6 +50,7 @@ export function AppShell({ children, selectedYear, availableYears, canManageSett
   const [saldi, setSaldi] = useState({ cassa: 0, banca: 0 })
 
   useEffect(() => {
+    if (isRS) return
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
     const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
@@ -88,9 +89,16 @@ export function AppShell({ children, selectedYear, availableYears, canManageSett
       window.removeEventListener('accounting-settings-changed', fetchSaldi)
       supabase.removeChannel(channel)
     }
-  }, [pathname, selectedYear])
+  }, [pathname, selectedYear, isRS])
 
-  const navGroups = [
+  const navGroups = isRS ? [
+    { groupLabel: 'Area Rover e Scolte', links: [
+      { name: 'Presenze riunioni', href: '/riunioni-reparto', icon: ClipboardCheck },
+      { name: 'BuonaCaccia R/S', href: '/buonacaccia', icon: Compass },
+      { name: 'I miei rimborsi', href: '/cassa/rimborsi', icon: Wallet },
+      { name: 'Da restituire alla cassa', href: '/cassa/anticipi-capi', icon: Banknote },
+    ] }
+  ] : [
     {
       groupLabel: 'Reparto',
       links: [
@@ -269,8 +277,8 @@ export function AppShell({ children, selectedYear, availableYears, canManageSett
             </div>
           </div>
 
-          {/* Indicatori Cassa Live (Mini-Widget con Icone Premium) */}
-          <div className="hidden lg:flex items-center gap-3">
+          {/* Indicatori Cassa Live (solo staff) */}
+          {!isRS && <div className="hidden lg:flex items-center gap-3">
             <Link href="/cassa" className="flex items-center gap-2 bg-emerald-50 hover:bg-emerald-100/80 text-emerald-800 border border-emerald-200/90 px-3 py-1.5 rounded-lg transition-colors text-xs shadow-2xs group">
               <Banknote className="h-4 w-4 text-emerald-600 group-hover:scale-110 transition-transform" />
               <span className="font-medium text-slate-600">Cassa:</span>
@@ -281,7 +289,7 @@ export function AppShell({ children, selectedYear, availableYears, canManageSett
               <span className="font-medium text-slate-600">Banca:</span>
               <span className="font-bold tabular-nums text-sky-900">{formatCurrency(saldi.banca)}</span>
             </Link>
-          </div>
+          </div>}
         </header>
 
         {/* Main Content Area */}
@@ -312,7 +320,7 @@ export function AppShell({ children, selectedYear, availableYears, canManageSett
             {/* Mobile Cash Summary inside menu */}
             <p className="px-6 pt-3 text-sm font-semibold text-white break-words">Ciao, {userName} 👋</p>
             <LogoutButton />
-            <div className="p-4 bg-agesci-blue-light/50 border-b border-agesci-blue-light space-y-2">
+            {!isRS && <div className="p-4 bg-agesci-blue-light/50 border-b border-agesci-blue-light space-y-2">
               <div className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Saldi Live</div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="bg-emerald-950/60 border border-emerald-500/30 rounded-lg p-2.5 flex flex-col">
@@ -324,7 +332,7 @@ export function AppShell({ children, selectedYear, availableYears, canManageSett
                   <span className="text-sm font-bold text-sky-200 tabular-nums">{formatCurrency(saldi.banca)}</span>
                 </div>
               </div>
-            </div>
+            </div>}
 
             <div className="p-4 space-y-2 flex-1">
               {navGroups.map((group, idx) => (
@@ -365,7 +373,13 @@ export function AppShell({ children, selectedYear, availableYears, canManageSett
       )}
 
       {/* Mobile Bottom Navigation Bar (Fixed 4 Quick Buttons) */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-16 border-t border-slate-200 bg-white md:hidden shadow-lg">
+      {isRS && <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-16 border-t border-slate-200 bg-white md:hidden shadow-lg">
+        <Link href="/riunioni-reparto" className="flex flex-1 flex-col items-center justify-center gap-1 text-slate-600"><ClipboardCheck className="h-5 w-5"/><span className="text-[11px]">Presenze</span></Link>
+        <Link href="/buonacaccia" className="flex flex-1 flex-col items-center justify-center gap-1 text-slate-600"><Compass className="h-5 w-5"/><span className="text-[11px]">BuonaCaccia</span></Link>
+        <Link href="/cassa/rimborsi" className="flex flex-1 flex-col items-center justify-center gap-1 text-slate-600"><Wallet className="h-5 w-5"/><span className="text-[11px]">Rimborsi</span></Link>
+        <Link href="/cassa/anticipi-capi" className="flex flex-1 flex-col items-center justify-center gap-1 text-slate-600"><Banknote className="h-5 w-5"/><span className="text-[11px]">Restituzioni</span></Link>
+      </nav>}
+      {!isRS && <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-16 border-t border-slate-200 bg-white md:hidden shadow-lg">
         <Link
           href="/uscite"
           className={cn(
@@ -417,9 +431,9 @@ export function AppShell({ children, selectedYear, availableYears, canManageSett
           <Menu className="h-5 w-5" />
           <span className="text-[11px] leading-none">Menu</span>
         </button>
-      </nav>
+      </nav>}
 
-      <CassaBot key={selectedYear} />
+      {!isRS && <CassaBot key={selectedYear} />}
       <Toaster richColors position="top-center" />
     </div>
   )

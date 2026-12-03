@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server'
-import { authorizationErrorResponse, requireAuthenticatedUser } from '@/lib/security/auth'
+import { authorizationErrorResponse, requireRole } from '@/lib/security/auth'
 import { fetchBuonaCacciaHtml } from '@/lib/security/safeFetch'
 import { parseEventDetail } from '@/lib/buonacaccia'
 
 export async function POST(req: Request) {
   try {
-    await requireAuthenticatedUser()
+    await requireRole(['capo'])
     const { url } = await req.json()
     if (typeof url !== 'string' || !url) return NextResponse.json({ error: 'URL mancante' }, { status: 400 })
     const html = await fetchBuonaCacciaHtml(url)

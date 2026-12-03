@@ -4,7 +4,7 @@ import { ArrowRight, CalendarDays, CheckCircle2, FileText, LayoutDashboard, Rece
 import { createClient } from '@/lib/supabase/server'
 import { freshUser, listRequests } from '@/lib/reimbursements/server'
 import { canValidateReimbursement } from '@/lib/reimbursements/model'
-import { canManageSystem, getStaffRole, ROLE_LABELS } from '@/lib/security/roles'
+import { canManageSystem, getAppRole, getStaffRole, ROLE_LABELS } from '@/lib/security/roles'
 import { getWorkingYear } from '@/lib/workingYear'
 import { listStaffShares } from '@/lib/staffAdvances/server'
 
@@ -26,6 +26,7 @@ export default async function HomePage() {
   const { data: { user: sessionUser } } = await supabase.auth.getUser()
   if (!sessionUser) redirect('/login')
   const user = await freshUser(sessionUser)
+  if (getAppRole(user, process.env.ADMIN_EMAILS || '') === 'rs') redirect('/riunioni-reparto')
   const role = getStaffRole(user, process.env.ADMIN_EMAILS || '')
   if (!role) redirect('/login')
   const manager = canValidateReimbursement(user, process.env.ADMIN_EMAILS || '')
