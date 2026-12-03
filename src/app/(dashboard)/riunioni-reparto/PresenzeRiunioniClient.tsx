@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 
 type Attendance = { id: string; riunione_id: string; ragazzo_id: string; nome: string; cognome: string; squadriglia: string; presente: boolean }
 type Meeting = { id: string; anno_scout: string; data: string; titolo: string; note: string; presenze: Attendance[] }
-type Props = { year: string }
+type Props = { year: string; isRS?: boolean }
 
 const todayForYear = (year: string) => {
   const today = new Date().toLocaleDateString('en-CA')
@@ -16,7 +16,7 @@ const todayForYear = (year: string) => {
 const dateLabel = (value: string) => new Date(value + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })
 const percent = (present: number, total: number) => total ? Math.round(present / total * 100) : 0
 
-export default function PresenzeRiunioniClient({ year }: Props) {
+export default function PresenzeRiunioniClient({ year, isRS = false }: Props) {
   const [meetings, setMeetings] = useState<Meeting[]>([])
   const [selectedId, setSelectedId] = useState('')
   const [loading, setLoading] = useState(true)
@@ -153,7 +153,7 @@ export default function PresenzeRiunioniClient({ year }: Props) {
           <h1 className="mt-1 text-2xl font-bold text-agesci-blue">Presenze riunioni</h1>
           <p className="mt-1 text-sm text-slate-600">Registro dei ragazzi del Reparto · Anno scout {year.replace('-', '/')}</p>
         </div>
-        <button onClick={startCreate} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-agesci-blue px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-agesci-blue-light"><Plus className="h-4 w-4" /> Nuova riunione</button>
+        {!isRS && <button onClick={startCreate} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-agesci-blue px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-agesci-blue-light"><Plus className="h-4 w-4" /> Nuova riunione</button>}
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -163,7 +163,7 @@ export default function PresenzeRiunioniClient({ year }: Props) {
         <div className="rounded-xl border bg-white p-4"><div className="text-xs font-medium text-slate-500">Percentuale generale</div><div className="mt-1 text-2xl font-bold text-slate-900">{percent(allRows.filter(row => row.presente).length, allRows.length)}%</div></div>
       </div>
 
-      {showForm && <div className="rounded-xl border border-sky-200 bg-white p-4 shadow-sm">
+      {showForm && !isRS && <div className="rounded-xl border border-sky-200 bg-white p-4 shadow-sm">
         <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold text-slate-900">{editing ? 'Modifica riunione' : 'Crea una riunione'}</h2><button onClick={() => setShowForm(false)} className="rounded p-1 text-slate-500 hover:bg-slate-100" aria-label="Chiudi"><X className="h-5 w-5" /></button></div>
         <div className="grid gap-3 md:grid-cols-3">
           <label className="space-y-1 text-sm font-medium text-slate-700">Data<input type="date" value={form.data} onChange={e => setForm({ ...form, data: e.target.value })} className="min-h-11 w-full rounded-lg border border-slate-300 px-3" /></label>
@@ -201,7 +201,7 @@ export default function PresenzeRiunioniClient({ year }: Props) {
 
         <section className="min-w-0 rounded-xl border bg-white">
           {!selected ? <div className="p-10 text-center text-slate-500"><CalendarDays className="mx-auto mb-3 h-8 w-8" /><p className="font-medium">Seleziona una riunione o creane una nuova</p></div> : <>
-            <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-start sm:justify-between"><div><div className="text-xs capitalize text-slate-500">{dateLabel(selected.data)}</div><h2 className="mt-1 text-lg font-bold text-slate-900">{selected.titolo}</h2>{selected.note && <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{selected.note}</p>}<div className="mt-2 text-sm font-medium text-emerald-700">{totalPresent} presenti su {totalBoys} ragazzi ({percent(totalPresent,totalBoys)}%)</div></div><div className="flex shrink-0 gap-2"><button onClick={() => startEdit(selected)} className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm hover:bg-slate-50"><Pencil className="h-4 w-4" /> Modifica</button><button onClick={() => deleteMeeting(selected)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 text-sm text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" /> Elimina</button></div></div>
+            <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-start sm:justify-between"><div><div className="text-xs capitalize text-slate-500">{dateLabel(selected.data)}</div><h2 className="mt-1 text-lg font-bold text-slate-900">{selected.titolo}</h2>{selected.note && <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{selected.note}</p>}<div className="mt-2 text-sm font-medium text-emerald-700">{totalPresent} presenti su {totalBoys} ragazzi ({percent(totalPresent,totalBoys)}%)</div></div>{!isRS && <div className="flex shrink-0 gap-2"><button onClick={() => startEdit(selected)} className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm hover:bg-slate-50"><Pencil className="h-4 w-4" /> Modifica</button><button onClick={() => deleteMeeting(selected)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 text-sm text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" /> Elimina</button></div></div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b p-3"><div className="relative min-w-[180px] flex-1"><Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Cerca ragazzo o Squadriglia" className="min-h-10 w-full rounded-lg border pl-9 pr-3 text-sm" /></div><div className="flex gap-2"><button onClick={() => selected.presenze.forEach(row => updatePresence(row.ragazzo_id, true))} className="rounded-lg border border-emerald-200 px-2.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">Tutti presenti</button><button onClick={() => selected.presenze.forEach(row => updatePresence(row.ragazzo_id, false))} className="rounded-lg border px-2.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">Tutti assenti</button></div></div>
             <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50 text-left text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Ragazzo/a</th><th className="px-4 py-3">Squadriglia</th><th className="px-4 py-3 text-center">Presente</th></tr></thead><tbody className="divide-y">{filteredBoys.map(row => <tr key={row.ragazzo_id} className="hover:bg-slate-50"><td className="px-4 py-3 font-medium text-slate-900">{row.cognome} {row.nome}</td><td className="px-4 py-3 text-slate-600">{row.squadriglia || '—'}</td><td className="px-4 py-3 text-center"><input type="checkbox" checked={row.presente} onChange={e => updatePresence(row.ragazzo_id, e.target.checked)} aria-label={`Presente: ${row.nome} ${row.cognome}`} className="h-5 w-5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" /></td></tr>)}</tbody></table></div>
             <div className="flex justify-end border-t p-3"><button onClick={saveAttendance} disabled={saving} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <ClipboardCheck className="h-4 w-4" />} Salva presenze</button></div>
