@@ -818,7 +818,7 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
             </DialogDescription>
           </DialogHeader>
 
-          <Tabs value={linkModalTab === 'CAPI' ? 'capi_links' : 'eg_links'} onValueChange={(v) => { const newT = v === 'capi_links' ? 'CAPI' : v === 'rs_links' ? 'RS' : 'EG'; setLinkModalTab(newT); fetchEventList(newT); }} className="w-full mt-4">
+          <Tabs value={linkModalTab === 'CAPI' ? 'capi_links' : linkModalTab === 'RS' ? 'rs_links' : 'eg_links'} onValueChange={(v) => { const newT = v === 'capi_links' ? 'CAPI' : v === 'rs_links' ? 'RS' : 'EG'; setLinkModalTab(newT); fetchEventList(newT); }} className="w-full mt-4">
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="eg_links">Eventi Ragazzi E/G</TabsTrigger>
               <TabsTrigger value="capi_links">Formazione Capi</TabsTrigger>\n              <TabsTrigger value="rs_links">Eventi R/S</TabsTrigger>
@@ -832,7 +832,7 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
                 </div>
               ) : fetchedEvents.length === 0 ? (
                 <div className="p-6 text-center text-xs text-slate-500 border border-dashed rounded-lg">
-                  {catalogError || `Il catalogo ufficiale non pubblica eventi ${linkModalTab === 'CAPI' ? 'di Formazione Capi' : 'E/G'} al momento.`}
+                  {catalogError || `Il catalogo ufficiale non pubblica eventi ${linkModalTab === 'CAPI' ? 'di Formazione Capi' : linkModalTab === 'RS' ? 'R/S' : 'E/G'} al momento.`}
                   <a className="mt-2 block text-blue-700 underline" href={`https://buonacaccia.agesci.it/Events.aspx?RID=&CID=${linkModalTab === 'CAPI' ? '4000000' : linkModalTab === 'RS' ? '3000000' : '2000000'}`} target="_blank" rel="noopener noreferrer">Controlla il catalogo ufficiale</a>
                 </div>
               ) : (
