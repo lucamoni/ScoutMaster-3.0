@@ -1,4 +1,4 @@
-import { requireRole, authorizationErrorResponse } from '@/lib/security/auth'
+import { requireRole, requireRSUser, authorizationErrorResponse } from '@/lib/security/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 export const dynamic = 'force-dynamic'
@@ -13,7 +13,8 @@ function sameOrigin(request: Request) {
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    await requireRole(['capo'])
+    let isRS = false
+    try { await requireRSUser(); isRS = true } catch (error) { if (!(error instanceof Error) || error.message !== 'Funzione riservata agli account Rover e Scolta') throw error; await requireRole(['capo']) }
     sameOrigin(request)
     const { id } = await context.params
     if (!uuid.test(id)) throw new Error('Riunione non valida')
@@ -21,6 +22,20 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const db = createAdminClient() as any
     const { data: current, error: currentError } = await db.from('riunioni_reparto').select('id,anno_scout,data').eq('id', id).maybeSingle()
     if (currentError || !current) throw new Error('Riunione non trovata')
+    if (isRS) {
+      if (!input || typeof input !== 'object' || Object.keys(input).some(key => key !== 'presenze')) throw new Error('L’account R/S può modificare soltanto le presenze')
+      if (!Array.isArray(input.presenze) || input.presenze.length > 500) throw new Error('Elenco presenze non valido')
+      for (const row of input.presenze) {
+        if (!row || typeof row.ragazzo_id !== 'string' || !uuid.test(row.ragazzo_id) || typeof row.presente !== 'boolean') throw new Error('Presenza non valida')
+        const { data, error } = await db.from('presenze_riunioni').update({ presente: row.presente }).eq('riunione_id', id).eq('ragazzo_id', row.ragazzo_id).select('id').maybeSingle()
+        if (error || !data) throw new Error('Una o più presenze non sono state salvate. Aggiorna il registro e riprova')
+      }
+      const { data: meeting, error } = await db.from('riunioni_reparto').select('*').eq('id', id).single()
+      if (error || !meeting) throw new Error('Riunione non trovata')
+      const { data: presenze, error: attendanceError } = await db.from('presenze_riunioni').select('*').eq('riunione_id', id).order('cognome').order('nome')
+      if (attendanceError) throw new Error('Impossibile rileggere il registro')
+      return reply({ meeting: { ...meeting, presenze: presenze || [] } })
+    }
     const changes: Record<string, unknown> = {}
     if (input?.data !== undefined) {
       if (typeof input.data !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(input.data)) throw new Error('Data non valida')
