@@ -191,6 +191,7 @@ drop policy if exists "Upload storage documenti ristretto" on storage.objects;
 drop policy if exists "Gestione modelli riservata a staff (DELETE)" on storage.objects;
 drop policy if exists "Gestione modelli riservata a staff (INSERT)" on storage.objects;
 drop policy if exists "Gestione modelli riservata a staff (UPDATE)" on storage.objects;
+drop policy if exists "Lettura pubblica modelli" on storage.objects;
 
 create policy "Staff receipt access"
 on storage.objects for all to authenticated
