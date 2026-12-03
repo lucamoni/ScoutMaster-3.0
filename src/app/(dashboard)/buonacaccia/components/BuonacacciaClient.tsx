@@ -93,12 +93,16 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
       if (eventiRes.data) {
         const cleanedEventi = (eventiRes.data as unknown as Evento[]).map(ev => {
           const upper = (ev.titolo || '').toUpperCase()
+          const isRSEvent = ev.branca === 'R/S' || ev.branca === 'RS' || upper.includes('ROSS')
+          if (isRSEvent) {
+            if (ev.branca !== 'R/S') supabase.from('eventi_buonacaccia' as any).update({ branca: 'R/S' }).eq('id', ev.id).then(() => {})
+            return { ...ev, branca: 'R/S' }
+          }
           const isCapiEvent = (
             ev.branca === 'CAPI' ||
             upper.includes('CFT') ||
             upper.includes('CFM') ||
             upper.includes('CFA') ||
-            upper.includes('ROSS') ||
             upper.includes('TIROCINANTI') ||
             upper.includes('FORMAZIONE')
           )
@@ -251,7 +255,9 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
 
       // Se eravamo nella tab Formazione Capi o l'evento è per Capi, garantisci branca: 'CAPI'
       const titleUpper = (eventPayload.titolo || directTitle || '').toUpperCase()
-      const isRSEvent = activeCategoryHint === 'RS' || titleUpper.includes('ROSS')\n      const isCapiEvent = !isRSEvent && (activeCategoryHint === 'CAPI' || titleUpper.includes('CFT') || titleUpper.includes('CFM') || titleUpper.includes('CFA') || titleUpper.includes('TIROCINANTI') || titleUpper.includes('FORMAZIONE'))\n      if (isRSEvent) eventPayload.branca = 'R/S'
+      const isRSEvent = activeCategoryHint === 'RS' || titleUpper.includes('ROSS')
+      const isCapiEvent = !isRSEvent && (activeCategoryHint === 'CAPI' || titleUpper.includes('CFT') || titleUpper.includes('CFM') || titleUpper.includes('CFA') || titleUpper.includes('TIROCINANTI') || titleUpper.includes('FORMAZIONE'))
+      if (isRSEvent) eventPayload.branca = 'R/S'
       if (isCapiEvent) {
         eventPayload.branca = 'CAPI'
         if (!eventPayload.categoria || eventPayload.categoria === 'Specialita' || eventPayload.categoria === 'Competenza') {
@@ -469,7 +475,8 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'eg' | 'capi' | 'rs')} className="w-full">
         <TabsList className="mb-4">
           <TabsTrigger value="eg" className="flex items-center gap-2"><Compass className="w-4 h-4"/> Eventi Ragazzi E/G</TabsTrigger>
-          <TabsTrigger value="capi" className="flex items-center gap-2"><Users className="w-4 h-4"/> Formazione Capi</TabsTrigger>\n          <TabsTrigger value="rs" className="flex items-center gap-2"><Compass className="w-4 h-4"/> Eventi Rover e Scolte</TabsTrigger>
+          <TabsTrigger value="capi" className="flex items-center gap-2"><Users className="w-4 h-4"/> Formazione Capi</TabsTrigger>
+          <TabsTrigger value="rs" className="flex items-center gap-2"><Compass className="w-4 h-4"/> Eventi Rover e Scolte</TabsTrigger>
         </TabsList>
 
         <TabsContent value="eg" className="mt-0">
@@ -557,6 +564,12 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
                       <SelectItem value="Specialita">Campo di Specialità</SelectItem>
                       <SelectItem value="Competenza">Campo di Competenza</SelectItem>
                       <SelectItem value="Piccole Orme">Piccole Orme</SelectItem>
+                    </>
+                  ) : editingEvento.branca === 'R/S' || editingEvento.branca === 'RS' ? (
+                    <>
+                      <SelectItem value="Bottega">Bottega</SelectItem>
+                      <SelectItem value="ROSS">ROSS</SelectItem>
+                      <SelectItem value="Altro">Altro / Evento R/S</SelectItem>
                     </>
                   ) : (
                     <>
