@@ -158,7 +158,7 @@ export default function PresenzeRiunioniClient({ year }: Props) {
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="rounded-xl border bg-white p-4"><div className="text-xs font-medium text-slate-500">Riunioni registrate</div><div className="mt-1 text-2xl font-bold text-slate-900">{meetings.length}</div></div>
-        <div className="rounded-xl border bg-white p-4"><div className="text-xs font-medium text-slate-500">Ragazzi in archivio</div><div className="mt-1 text-2xl font-bold text-slate-900">{boyStats.length}</div></div>
+        <div className="rounded-xl border bg-white p-4"><div className="text-xs font-medium text-slate-500">Ragazzi in archivio</div><div className="mt-1 text-2xl font-bold text-slate-900">{new Set(allRows.map(row => row.ragazzo_id)).size}</div></div>
         <div className="rounded-xl border bg-white p-4"><div className="text-xs font-medium text-slate-500">Presenze registrate</div><div className="mt-1 text-2xl font-bold text-emerald-700">{allRows.filter(row => row.presente).length}</div></div>
         <div className="rounded-xl border bg-white p-4"><div className="text-xs font-medium text-slate-500">Percentuale generale</div><div className="mt-1 text-2xl font-bold text-slate-900">{percent(allRows.filter(row => row.presente).length, allRows.length)}%</div></div>
       </div>
