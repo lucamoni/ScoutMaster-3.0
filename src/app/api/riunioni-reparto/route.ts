@@ -21,8 +21,10 @@ function validDate(value: unknown, year: string) {
 
 export async function GET(request: Request) {
   try {
-    try { await requireRSUser() } catch (error) { if (error instanceof Error && error.message === 'Funzione riservata agli account Rover e Scolta') await requireRole(['capo']); else throw error }
-    const year = await resolveAnnualYear(new URL(request.url).searchParams.get('year') || undefined)
+    let isRS = false
+    try { await requireRSUser(); isRS = true } catch (error) { if (error instanceof Error && error.message === 'Funzione riservata agli account Rover e Scolta') await requireRole(['capo']); else throw error }
+    const requestedYear = isRS ? undefined : new URL(request.url).searchParams.get('year') || undefined
+    const year = await resolveAnnualYear(requestedYear)
     const db = createAdminClient() as any
     const { data: meetings, error } = await db.from('riunioni_reparto').select('*').eq('anno_scout', year).order('data', { ascending: false }).order('created_at', { ascending: false })
     if (error) throw new Error('Impossibile caricare le riunioni')
