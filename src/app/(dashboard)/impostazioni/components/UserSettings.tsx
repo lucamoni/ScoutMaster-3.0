@@ -4,11 +4,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { ROLE_LABELS, STAFF_ROLES, type StaffRole } from '@/lib/security/roles'
+import { ROLE_LABELS, RS_ROLE, STAFF_ROLES, type AppRole } from '@/lib/security/roles'
 import type { ManagedUser } from '@/lib/security/userManagement'
 import { toast } from 'sonner'
 
-const blank = { id: '', name: '', email: '', role: 'aiuto_capo_unita' as StaffRole, treasurer: false, password: '', confirmation: '' }
+const blank = { id: '', name: '', email: '', role: 'aiuto_capo_unita' as AppRole, treasurer: false, password: '', confirmation: '' }
 export default function UserSettings() {
   const [users, setUsers] = useState<ManagedUser[]>([])
   const [page, setPage] = useState(1)
@@ -53,8 +53,8 @@ export default function UserSettings() {
       <form onSubmit={save} className="space-y-4"><fieldset disabled={saving} className="space-y-4">
         <div className="space-y-1"><Label htmlFor="user-name">Nome</Label><Input id="user-name" autoComplete="off" required maxLength={100} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></div>
         <div className="space-y-1"><Label htmlFor="user-email">Email di accesso</Label><Input id="user-email" type="email" autoComplete="off" required value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></div>
-        <div className="space-y-1"><Label htmlFor="user-role">Ruolo</Label><select id="user-role" className="h-10 w-full rounded-md border bg-white px-3 text-sm" disabled={selected?.protectedAdmin} value={form.role} onChange={e => setForm({ ...form, role: e.target.value as StaffRole })}>{STAFF_ROLES.map(role => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}</select></div>
-        <div className="space-y-1"><label htmlFor="user-treasurer" className="flex min-h-11 items-center gap-3 rounded-md border p-3 text-sm font-medium"><input id="user-treasurer" type="checkbox" className="h-4 w-4" checked={form.treasurer} onChange={e => setForm({ ...form, treasurer: e.target.checked })} />Qualifica aggiuntiva: TESORIERE DI UNITÀ</label><p className="text-xs text-muted-foreground">Consente di gestire nome e firma delle ricevute. I permessi sulle impostazioni dipendono dal ruolo scelto.</p></div>
+        <div className="space-y-1"><Label htmlFor="user-role">Ruolo</Label><select id="user-role" className="h-10 w-full rounded-md border bg-white px-3 text-sm" disabled={selected?.protectedAdmin} value={form.role} onChange={e => setForm({ ...form, role: e.target.value as AppRole, treasurer: e.target.value === RS_ROLE ? false : form.treasurer })}>{STAFF_ROLES.map(role => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}<option value={RS_ROLE}>{ROLE_LABELS[RS_ROLE]}</option></select></div>
+        <div className="space-y-1"><label htmlFor="user-treasurer" className="flex min-h-11 items-center gap-3 rounded-md border p-3 text-sm font-medium"><input id="user-treasurer" type="checkbox" className="h-4 w-4" checked={form.treasurer} disabled={form.role === RS_ROLE} onChange={e => setForm({ ...form, treasurer: e.target.checked })} />Qualifica aggiuntiva: TESORIERE DI UNITÀ</label><p className="text-xs text-muted-foreground">Consente di gestire nome e firma delle ricevute. I permessi sulle impostazioni dipendono dal ruolo scelto.</p></div>
         <div className="space-y-1"><Label htmlFor="user-password">{form.id ? 'Nuova password (facoltativa)' : 'Password'}</Label><Input id="user-password" type="password" autoComplete="new-password" required={!form.id} minLength={10} maxLength={128} value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} /><p className="text-xs text-muted-foreground">Minimo 10 caratteri.{form.id ? ' Lascia vuoto per conservare quella attuale.' : ''}</p></div>
         <div className="space-y-1"><Label htmlFor="user-confirmation">Conferma password</Label><Input id="user-confirmation" type="password" autoComplete="new-password" required={!form.id || Boolean(form.password)} value={form.confirmation} onChange={e => setForm({ ...form, confirmation: e.target.value })} /></div>
         <Button type="submit" className="w-full">{saving ? 'Salvataggio…' : form.id ? 'Salva modifiche' : 'Crea utente'}</Button>
