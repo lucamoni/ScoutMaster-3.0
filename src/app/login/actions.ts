@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { getUserRole } from '@/lib/security/auth'
+import { getApplicationRole } from '@/lib/security/auth'
 
 export async function logout(): Promise<{ error: string } | never> {
   const supabase = await createClient()
@@ -35,7 +35,8 @@ export async function login(formData: FormData) {
     redirect('/login?error=' + encodeURIComponent(error.message))
   }
 
-  if (!result.user || !getUserRole(result.user)) {
+  // R/S accounts are application users but are intentionally not staff users.
+  if (!result.user || !getApplicationRole(result.user)) {
     await supabase.auth.signOut()
     redirect('/login?error=' + encodeURIComponent('Account non abilitato. Contatta l’amministratore.'))
   }
