@@ -45,6 +45,7 @@ type Candidatura = {
   quota_pagata?: boolean | null
   note?: string | null
   ragazzi?: { nome: string, cognome: string, telefono_ragazzo: string | null, genitore_1_telefono: string | null, genitore_2_telefono: string | null } | null
+  user_name?: string | null
   [key: string]: any
 }
 type Ragazzo = Database['public']['Tables']['ragazzi']['Row']
@@ -740,8 +741,8 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
                 )}
                 {candidature.filter(c => c.evento_id === selectedEvento?.id).map(cand => (
                   <div key={cand.id} className="grid grid-cols-12 p-3 items-center gap-2 text-sm hover:bg-muted/10 transition-colors">
-                    <div className="col-span-3 font-medium truncate" title={`${cand.ragazzi?.nome} ${cand.ragazzi?.cognome}`}>
-                      {cand.ragazzi?.nome} {cand.ragazzi?.cognome}
+                    <div className="col-span-3 font-medium truncate" title={cand.ragazzi ? `${cand.ragazzi.nome} ${cand.ragazzi.cognome}` : cand.user_name || 'Account R/S'}>
+                      {cand.ragazzi ? `${cand.ragazzi.nome} ${cand.ragazzi.cognome}` : cand.user_name || 'Account R/S'}
                     </div>
                     <div className="col-span-2">
                       <Select value={cand.stato_iscrizione || ''} onValueChange={v => updateCandidatura(cand.id, 'stato_iscrizione', v)}>
