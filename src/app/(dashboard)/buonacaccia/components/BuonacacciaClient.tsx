@@ -550,7 +550,8 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="EG">Esploratori e Guide</SelectItem>
-                  <SelectItem value="CAPI">Comunità Capi</SelectItem>\n                  <SelectItem value="R/S">Rover e Scolte</SelectItem>
+                  <SelectItem value="CAPI">Comunità Capi</SelectItem>
+                  <SelectItem value="R/S">Rover e Scolte</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -821,7 +822,8 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
           <Tabs value={linkModalTab === 'CAPI' ? 'capi_links' : linkModalTab === 'RS' ? 'rs_links' : 'eg_links'} onValueChange={(v) => { const newT = v === 'capi_links' ? 'CAPI' : v === 'rs_links' ? 'RS' : 'EG'; setLinkModalTab(newT); fetchEventList(newT); }} className="w-full mt-4">
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="eg_links">Eventi Ragazzi E/G</TabsTrigger>
-              <TabsTrigger value="capi_links">Formazione Capi</TabsTrigger>\n              <TabsTrigger value="rs_links">Eventi R/S</TabsTrigger>
+              <TabsTrigger value="capi_links">Formazione Capi</TabsTrigger>
+              <TabsTrigger value="rs_links">Eventi R/S</TabsTrigger>
             </TabsList>
 
             <div className="mt-4">
