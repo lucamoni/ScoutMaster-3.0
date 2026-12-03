@@ -2,6 +2,8 @@ import { getAnnualBoys } from '@/lib/annualRoster/server'
 import { getWorkingYear } from '@/lib/workingYear'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { fetchBuonaCacciaHtml } from '@/lib/security/safeFetch'
+import { BUONACACCIA_ORIGIN, parseEventCatalog } from '@/lib/buonacaccia'
 import { BuonacacciaClient } from './components/BuonacacciaClient'
 import BuonacacciaRSClient from './components/BuonacacciaRSClient'
 
@@ -9,6 +11,46 @@ export default async function BuonacacciaPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (user?.app_metadata?.role === 'rs') {
+    // Keep the R/S catalogue synchronized with the public AGESCI feed.
+    // Stable IDs derived from the official event ID keep applications linked across refreshes.
+    try {
+      const html = await fetchBuonaCacciaHtml(`${BUONACACCIA_ORIGIN}/Events.aspx?RID=&CID=3000000`)
+      const catalog = parseEventCatalog(html)
+      if (catalog.length > 0) {
+        const rows = catalog.map(event => {
+          const externalId = event.id.replace(/\D/g, '')
+          const stableId = `00000000-0000-4000-8000-${externalId.padStart(12, '0').slice(-12)}`
+          const title = event.titolo.trim()
+          const category = /^ROSS\b/i.test(title) ? 'ROSS'
+            : /^Partenti\b/i.test(title) ? 'Partenti'
+            : /^EPPPI\b/i.test(title) ? 'EPPPI'
+            : /^Altro R\/S\b/i.test(title) ? 'Altro R/S'
+            : /^MF-.*R\/S/i.test(title) ? 'Formazione R/S'
+            : event.categoria || 'Altro R/S'
+          return {
+            id: stableId,
+            titolo: title,
+            categoria: category,
+            branca: 'R/S',
+            regione: event.regione || null,
+            luogo: event.luogo || null,
+            data_inizio: event.data_inizio,
+            data_fine: event.data_fine,
+            url_evento: `${BUONACACCIA_ORIGIN}/Event.aspx?e=${encodeURIComponent(event.id)}`,
+            costo_evento: event.costo,
+          }
+        })
+        const admin = createAdminClient()
+        const { error } = await (admin.from('eventi_buonacaccia' as any) as any).upsert(rows, { onConflict: 'id' })
+        if (error) console.error('Sincronizzazione automatica catalogo R/S non riuscita:', error)
+      } else {
+        console.warn('Catalogo AGESCI R/S raggiungibile ma senza eventi interpretabili')
+      }
+    } catch (error) {
+      // Existing cached events remain available if the official portal is temporarily unreachable.
+      console.warn('Sincronizzazione catalogo AGESCI R/S non disponibile:', error)
+    }
+
     const [events, own] = await Promise.all([
       (supabase.from('eventi_buonacaccia' as any) as any).select('*').in('branca', ['R/S', 'RS']).order('data_inizio', { ascending: true }),
       (supabase.from('candidature_buonacaccia' as any) as any).select('*').eq('user_id', user.id),
