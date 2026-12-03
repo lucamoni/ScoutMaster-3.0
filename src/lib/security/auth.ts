@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
-import { canManageReceiptIssuer, getStaffRole, roleAllowed } from './roles'
+import { canManageReceiptIssuer, getAppRole, getStaffRole, roleAllowed } from './roles'
 
 export class AuthorizationError extends Error {
   constructor(
@@ -19,11 +19,16 @@ export async function requireAuthenticatedUser() {
   const supabase = await createClient()
   const { data: { user }, error } = await supabase.auth.getUser()
 
-  if (error || !user) {
-    throw new AuthorizationError('Autenticazione richiesta', 401)
-  }
+  if (error || !user) throw new AuthorizationError('Autenticazione richiesta', 401)
+  if (!getAppRole(user, process.env.ADMIN_EMAILS || '')) throw new AuthorizationError('Account non abilitato. Contatta l’amministratore.', 403)
+  return user
+}
 
-  if (!getUserRole(user)) throw new AuthorizationError('Account non abilitato. Contatta l’amministratore.', 403)
+export async function requireRSUser() {
+  const user = await requireAuthenticatedUser()
+  if (getAppRole(user, process.env.ADMIN_EMAILS || '') !== 'rs') {
+    throw new AuthorizationError('Funzione riservata agli account Rover e Scolta', 403)
+  }
   return user
 }
 
@@ -32,10 +37,7 @@ export async function requireRole(allowedRoles: string[]) {
   const role = getUserRole(user)
   const normalizedRoles = allowedRoles.map(value => value.toLowerCase())
 
-  if (!roleAllowed(role, normalizedRoles)) {
-    throw new AuthorizationError('Permessi insufficienti', 403)
-  }
-
+  if (!roleAllowed(role, normalizedRoles)) throw new AuthorizationError('Permessi insufficienti', 403)
   return { user, role }
 }
 
@@ -49,9 +51,5 @@ export async function requireReceiptIssuer() {
 
 export function authorizationErrorResponse(error: unknown) {
   if (!(error instanceof AuthorizationError)) return null
-
-  return Response.json(
-    { error: error.message },
-    { status: error.status }
-  )
+  return Response.json({ error: error.message }, { status: error.status })
 }
