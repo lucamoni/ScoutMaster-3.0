@@ -1,12 +1,12 @@
 import {getAppRole} from '@/lib/security/roles'
-import {requireAuthenticatedUser} from '@/lib/security/auth'
+import {requireApplicationUser} from '@/lib/security/auth'
 import {createAdminClient} from '@/lib/supabase/admin'
 import {failure,reply,sameOrigin} from '@/lib/issuedReceipts/server'
 import {canValidateReimbursement,validId,validDate,todayInItaly} from '@/lib/reimbursements/model'
 import {freshUser,staffOptions} from '@/lib/reimbursements/server'
 import {cents} from '@/lib/staffAdvances/model'
 export async function PATCH(request:Request,{params}:{params:Promise<{id:string}>}){try{
- const user=await freshUser(await requireAuthenticatedUser());sameOrigin(request)
+ const user=await freshUser((await requireApplicationUser()).user);sameOrigin(request)
  const manager=canValidateReimbursement(user,process.env.ADMIN_EMAILS||''),isRS=getAppRole(user,process.env.ADMIN_EMAILS||'')==='rs'
  if(!manager&&!isRS)return reply({error:'Permessi insufficienti per registrare la restituzione'},403)
  const quota=validId((await params).id),body=await request.json(),id=validId(body.id),amount=cents(body.amount),date=validDate(body.date),method=String(body.method||'')
