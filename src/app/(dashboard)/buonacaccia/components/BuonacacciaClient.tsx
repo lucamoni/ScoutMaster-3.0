@@ -710,7 +710,7 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
           </div>
 
           <div className="space-y-4">
-            <div className="flex gap-2 items-end">
+            {selectedEvento?.branca !== 'R/S' && <div className="flex gap-2 items-end">
               <div className="flex-1 space-y-2">
                 <Label>Aggiungi Candidato al Reparto</Label>
                 <Select value={newCandidatoId} onValueChange={(v) => setNewCandidatoId(v || '')}>
@@ -725,14 +725,14 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
               <Button onClick={handleAddCandidato} disabled={!newCandidatoId || isAddingCandidato} className="gap-2">
                 {isAddingCandidato ? <Loader2 className="w-4 h-4 animate-spin"/> : <Plus className="w-4 h-4"/>} Aggiungi
               </Button>
-            </div>
+            </div>}
 
             <div className="border rounded-md overflow-hidden">
               <div className="grid grid-cols-12 bg-muted p-3 text-xs font-semibold text-muted-foreground">
                 <div className="col-span-3">Candidato</div>
                 <div className="col-span-2">Stato</div>
                 <div className="col-span-3">Specialità / Note</div>
-                <div className="col-span-3 text-center">Rimborso ai Capi & Metodo</div>
+                <div className="col-span-3 text-center">Quota evento & metodo</div>
                 <div className="col-span-1 text-center">Azioni</div>
               </div>
               <div className="divide-y max-h-[40vh] overflow-y-auto">
