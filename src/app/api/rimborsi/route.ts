@@ -7,7 +7,7 @@ import {parseRequest,canValidateReimbursement} from '@/lib/reimbursements/model'
 import {getAppRole} from '@/lib/security/roles'
 import {freshUser,staffOptions,listRequests} from '@/lib/reimbursements/server'
 export const dynamic='force-dynamic'
-export async function GET(){try{const user=await freshUser(await requireAuthenticatedUser());return reply({requests:await listRequests(user),users:await staffOptions(),canValidate:canValidateReimbursement(user,process.env.ADMIN_EMAILS||'')})}catch(e){return failure(e)}}
+export async function GET(){try{const user=await freshUser(await requireAuthenticatedUser());const isRS=getAppRole(user,process.env.ADMIN_EMAILS||'')==='rs';return reply({requests:await listRequests(user),users:isRS?[]:await staffOptions(),canValidate:canValidateReimbursement(user,process.env.ADMIN_EMAILS||'')})}catch(e){return failure(e)}}
 export async function POST(request:Request){try{
  const user=await freshUser(await requireAuthenticatedUser());sameOrigin(request)
  if(Number(request.headers.get('content-length')||0)>4000000)throw Error('Allegato troppo grande: massimo 3 MB')
