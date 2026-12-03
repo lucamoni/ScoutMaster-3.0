@@ -1,6 +1,7 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getWorkingYear } from '@/lib/workingYear'
+import { getCurrentAnnoScout } from '@/lib/utils/payment'
 import { validWorkingYear } from '@/lib/utils/workingYear'
 import { ROSTER_FIELDS, validCF, type Boy } from '@/lib/roster'
 import type { Json, Tables } from '@/types/database.types'
@@ -8,6 +9,12 @@ import type { Json, Tables } from '@/types/database.types'
 const flags = new Set(['attivo','quota_censimento','ricevuta_censimento','foglio_privacy_firmato','partecipazione_ci','partecipazione_ce','scheda_medica_ci','scheda_medica_ce'])
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i
 export type AnnualCensus = { method?: 'Contanti' | 'Bonifico' | 'Carta'; date?: string }
+
+export async function resolveConfiguredAnnualYear(): Promise<string> {
+  const { data, error } = await createAdminClient().from('impostazioni').select('valore').eq('chiave','anno_scout_corrente').maybeSingle()
+  if (error) throw new Error('Impossibile leggere l’anno scout')
+  return validWorkingYear(data?.valore) || getCurrentAnnoScout()
+}
 
 export async function resolveAnnualYear(explicit?: unknown): Promise<string> {
   if (explicit !== undefined) {
