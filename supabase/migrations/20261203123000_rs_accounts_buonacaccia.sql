@@ -95,3 +95,78 @@ using (
   and coalesce(auth.jwt()->'app_metadata'->>'disabled', 'false') <> 'true'
   and user_id = (select auth.uid())
 );
+
+
+-- R/S must not inherit the legacy "all authenticated users" access policies.
+-- Server routes continue to use the service-role client after checking ownership.
+create or replace function public.is_scout_staff()
+returns boolean
+language sql
+stable
+as $$
+  select
+    coalesce(auth.jwt()->'app_metadata'->>'disabled', 'false') <> 'true'
+    and coalesce(auth.jwt()->'app_metadata'->>'role', '') in (
+      'admin', 'capo_unita', 'aiuto_capo_unita', 'capo', 'tesoriere', 'tesoriere_unita'
+    );
+$$;
+grant execute on function public.is_scout_staff() to authenticated;
+
+drop policy if exists "Accesso completo categorie_documenti per autenticati" on public.categorie_documenti;
+create policy "Staff full access categorie_documenti" on public.categorie_documenti
+  for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
+
+drop policy if exists "Authenticated access on categorie_spesa" on public.categorie_spesa;
+create policy "Staff full access categorie_spesa" on public.categorie_spesa
+  for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
+
+drop policy if exists "Aggiornamento documenti ristretto" on public.documenti;
+drop policy if exists "Eliminazione documenti ristretta" on public.documenti;
+drop policy if exists "Inserimento documenti ristretto" on public.documenti;
+drop policy if exists "Lettura documenti ristretta" on public.documenti;
+create policy "Staff full access documenti" on public.documenti
+  for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
+
+drop policy if exists "Authenticated access on eventi" on public.eventi;
+create policy "Staff full access eventi" on public.eventi
+  for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
+
+drop policy if exists "Authenticated access on impostazioni" on public.impostazioni;
+drop policy if exists "Enable all access for authenticated users on impostazioni" on public.impostazioni;
+create policy "Staff full access impostazioni" on public.impostazioni
+  for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
+
+drop policy if exists "Staff pieno accesso ai link" on public.link_utili;
+create policy "Staff full access link_utili" on public.link_utili
+  for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
+
+drop policy if exists "Staff pieno accesso ai modelli" on public.modelli_documenti;
+create policy "Staff full access modelli_documenti" on public.modelli_documenti
+  for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
+
+drop policy if exists "Authenticated access on partecipazioni_eventi" on public.partecipazioni_eventi;
+create policy "Staff full access partecipazioni_eventi" on public.partecipazioni_eventi
+  for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
+
+drop policy if exists "Authenticated access on pattuglie" on public.pattuglie;
+create policy "Staff full access pattuglie" on public.pattuglie
+  for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
+
+drop policy if exists "Authenticated access on quote_mensili" on public.quote_mensili;
+create policy "Staff full access quote_mensili" on public.quote_mensili
+  for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
+
+drop policy if exists "Authenticated access on ragazzi" on public.ragazzi;
+create policy "Staff full access ragazzi" on public.ragazzi
+  for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
+
+drop policy if exists "Authenticated access on registro_spese" on public.registro_spese;
+drop policy if exists "Staff Access" on public.registro_spese;
+create policy "Staff full access registro_spese" on public.registro_spese
+  for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
+
+drop policy if exists "Authenticated receipt access" on storage.objects;
+create policy "Staff receipt access"
+on storage.objects for all to authenticated
+using (bucket_id = 'scontrini' and public.is_scout_staff())
+with check (bucket_id = 'scontrini' and public.is_scout_staff());
