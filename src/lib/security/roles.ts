@@ -2,7 +2,8 @@ export const STAFF_ROLES = ['admin', 'capo_unita', 'aiuto_capo_unita'] as const
 export type StaffRole = typeof STAFF_ROLES[number]
 export const RS_ROLE = 'rs' as const
 export type AppRole = StaffRole | typeof RS_ROLE
-export const ROLE_LABELS: Record<StaffRole, string> = { admin: 'ADMIN', capo_unita: 'CAPO UNITÀ', aiuto_capo_unita: 'AIUTO CAPO UNITÀ' }
+export const APP_ROLES = [...STAFF_ROLES, RS_ROLE] as const
+export const ROLE_LABELS: Record<AppRole, string> = { admin: 'ADMIN', capo_unita: 'CAPO UNITÀ', aiuto_capo_unita: 'AIUTO CAPO UNITÀ', rs: 'ROVER / SCOLTA (R/S)' }
 
 type RoleUser = { email?: string; app_metadata?: Record<string, unknown>; banned_until?: string }
 export function getStaffRole(user: RoleUser, adminEmails = ''): StaffRole | null {
@@ -20,6 +21,7 @@ export function getAppRole(user: RoleUser, adminEmails = ''): AppRole | null {
   return getStaffRole(user, adminEmails)
 }
 export const isRSUser = (user: RoleUser) => user.app_metadata?.role === RS_ROLE
+export const isRsUser = isRSUser
 export const canManageSystem = (role: StaffRole | null) => role === 'admin' || role === 'capo_unita'
 export function hasTreasurerQualification(user: RoleUser, adminEmails = '') {
   if (!getStaffRole(user, adminEmails)) return false
