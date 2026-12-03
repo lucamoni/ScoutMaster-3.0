@@ -4,6 +4,7 @@ import {canValidateReimbursement} from '@/lib/reimbursements/model'
 import {getAppRole} from '@/lib/security/roles'
 import {getWorkingYear} from '@/lib/workingYear'
 import {createAdminClient} from '@/lib/supabase/admin'
+import {createClient} from '@/lib/supabase/server'
 import ReimbursementsClient from './ReimbursementsClient'
 export const dynamic='force-dynamic'
 export const metadata={title:'Spese anticipate e rimborsi | ScoutMaster 3.0'}
