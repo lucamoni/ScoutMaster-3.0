@@ -4,7 +4,9 @@ import PresenzeRiunioniClient from './PresenzeRiunioniClient'
 
 export default async function PresenzeRiunioniPage() {
   const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  const isRS = user?.app_metadata?.role === 'rs'
   const { data: setting } = await supabase.from('impostazioni').select('valore').eq('chiave', 'anno_scout_corrente').maybeSingle()
   const year = await getWorkingYear(setting?.valore)
-  return <PresenzeRiunioniClient year={year} />
+  return <PresenzeRiunioniClient year={year} isRS={isRS} />
 }
