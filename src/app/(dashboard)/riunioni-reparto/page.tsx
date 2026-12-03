@@ -1,0 +1,10 @@
+import { getWorkingYear } from '@/lib/workingYear'
+import { createClient } from '@/lib/supabase/server'
+import PresenzeRiunioniClient from './PresenzeRiunioniClient'
+
+export default async function PresenzeRiunioniPage() {
+  const supabase = await createClient()
+  const { data: setting } = await supabase.from('impostazioni').select('valore').eq('chiave', 'anno_scout_corrente').maybeSingle()
+  const year = await getWorkingYear(setting?.valore)
+  return <PresenzeRiunioniClient year={year} />
+}

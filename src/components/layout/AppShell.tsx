@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation'
 import { 
   Users, 
   Calendar, 
+  ClipboardCheck, 
   Wallet, 
   ShieldCheck, 
   FileSpreadsheet, 
@@ -97,6 +98,7 @@ export function AppShell({ children, selectedYear, availableYears, canManageSett
         { name: 'Anagrafica', href: '/anagrafica', icon: Users },
         { name: 'Panoramica reparto', href: '/panoramica', icon: LayoutDashboard },
         { name: 'Presenze & Uscite', href: '/uscite', icon: Calendar },
+        { name: 'Presenze riunioni', href: '/riunioni-reparto', icon: ClipboardCheck },
         { name: 'Panoramica mancanti', href: '/panoramica-mancanti', icon: AlertTriangle },
         { name: 'BuonaCaccia', href: '/buonacaccia', icon: Compass },
       ]
