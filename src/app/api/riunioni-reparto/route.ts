@@ -21,7 +21,7 @@ function validDate(value: unknown, year: string) {
 
 export async function GET(request: Request) {
   try {
-    const user = await (async () => { try { return await requireRSUser() } catch (error) { if (error instanceof Error && error.message === 'Funzione riservata agli account Rover e Scolta') return (await requireRole(['capo'])).user; throw error } })()
+    try { await requireRSUser() } catch (error) { if (error instanceof Error && error.message === 'Funzione riservata agli account Rover e Scolta') await requireRole(['capo']); else throw error }
     const year = await resolveAnnualYear(new URL(request.url).searchParams.get('year') || undefined)
     const db = createAdminClient() as any
     const { data: meetings, error } = await db.from('riunioni_reparto').select('*').eq('anno_scout', year).order('data', { ascending: false }).order('created_at', { ascending: false })
