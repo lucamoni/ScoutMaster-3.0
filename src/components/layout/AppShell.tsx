@@ -373,7 +373,7 @@ export function AppShell({ children, selectedYear, availableYears, canManageSett
       )}
 
       {/* Mobile Bottom Navigation Bar (Fixed 4 Quick Buttons) */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-16 border-t border-slate-200 bg-white md:hidden shadow-lg">
+      {isRS && <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-16 border-t border-slate-200 bg-white md:hidden shadow-lg">\n        <Link href="/riunioni-reparto" className="flex flex-1 flex-col items-center justify-center gap-1 text-slate-600"><ClipboardCheck className="h-5 w-5"/><span className="text-[11px]">Presenze</span></Link>\n        <Link href="/buonacaccia" className="flex flex-1 flex-col items-center justify-center gap-1 text-slate-600"><Compass className="h-5 w-5"/><span className="text-[11px]">BuonaCaccia</span></Link>\n        <Link href="/cassa/rimborsi" className="flex flex-1 flex-col items-center justify-center gap-1 text-slate-600"><Wallet className="h-5 w-5"/><span className="text-[11px]">Rimborsi</span></Link>\n        <Link href="/cassa/anticipi-capi" className="flex flex-1 flex-col items-center justify-center gap-1 text-slate-600"><Banknote className="h-5 w-5"/><span className="text-[11px]">Restituzioni</span></Link>\n      </nav>}\n      {!isRS && <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-16 border-t border-slate-200 bg-white md:hidden shadow-lg">
         <Link
           href="/uscite"
           className={cn(
