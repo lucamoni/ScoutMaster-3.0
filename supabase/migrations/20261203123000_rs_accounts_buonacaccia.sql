@@ -6,6 +6,11 @@ create unique index if not exists candidature_buonacaccia_user_event_uidx
   on public.candidature_buonacaccia (user_id, evento_id)
   where user_id is not null;
 
+-- ROSS events belong to the Rover/Scolte branch, not CAPI.
+update public.eventi_buonacaccia
+set branca = 'R/S', categoria = case when coalesce(categoria, '') in ('', 'Specialita', 'Competenza', 'CFT') then 'ROSS' else categoria end
+where upper(titolo) like '%ROSS%';
+
 drop policy if exists "Accesso candidature_buonacaccia staff" on public.candidature_buonacaccia;
 drop policy if exists "Authenticated access on candidature_buonacaccia" on public.candidature_buonacaccia;
 drop policy if exists "Accesso eventi_buonacaccia staff" on public.eventi_buonacaccia;
@@ -83,7 +88,7 @@ with check (
     select 1 from public.eventi_buonacaccia e
     where e.id = evento_id and upper(trim(e.branca)) in ('R/S', 'RS')
   )
-  and coalesce(stato_iscrizione, 'Iscritto') in ('Interessato', 'Iscritto', 'Rinunciato')
+  and coalesce(stato_iscrizione, 'Interessato') in ('Interessato', 'Rinunciato')
   and coalesce(quota_pagata, false) = false
   and metodo_pagamento is null
 );
