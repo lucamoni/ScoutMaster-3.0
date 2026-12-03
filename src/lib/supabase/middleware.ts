@@ -79,7 +79,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (user && isRS) {
-    const allowed = ['/riunioni-reparto', '/buonacaccia', '/cassa/rimborsi', '/cassa/anticipi-capi', '/api/riunioni-reparto', '/api/rimborsi', '/api/anticipi-capi']
+    const allowed = ['/riunioni-reparto', '/buonacaccia', '/cassa/rimborsi', '/cassa/anticipi-capi', '/api/riunioni-reparto', '/api/buonacaccia/list', '/api/rimborsi', '/api/anticipi-capi']
     if (!allowed.some(path => pathname === path || pathname.startsWith(path + '/'))) {
       const url = request.nextUrl.clone()
       url.pathname = '/riunioni-reparto'
