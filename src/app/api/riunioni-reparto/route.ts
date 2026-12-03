@@ -1,6 +1,6 @@
 import { requireRole, requireRSUser, authorizationErrorResponse } from '@/lib/security/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { getAnnualBoys, resolveAnnualYear } from '@/lib/annualRoster/server'
+import { getAnnualBoys, resolveAnnualYear, resolveConfiguredAnnualYear } from '@/lib/annualRoster/server'
 
 export const dynamic = 'force-dynamic'
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -24,7 +24,7 @@ export async function GET(request: Request) {
     let isRS = false
     try { await requireRSUser(); isRS = true } catch (error) { if (error instanceof Error && error.message === 'Funzione riservata agli account Rover e Scolta') await requireRole(['capo']); else throw error }
     const requestedYear = isRS ? undefined : new URL(request.url).searchParams.get('year') || undefined
-    const year = await resolveAnnualYear(requestedYear)
+    const year = isRS ? await resolveConfiguredAnnualYear() : await resolveAnnualYear(requestedYear)
     const db = createAdminClient() as any
     const { data: meetings, error } = await db.from('riunioni_reparto').select('*').eq('anno_scout', year).order('data', { ascending: false }).order('created_at', { ascending: false })
     if (error) throw new Error('Impossibile caricare le riunioni')
