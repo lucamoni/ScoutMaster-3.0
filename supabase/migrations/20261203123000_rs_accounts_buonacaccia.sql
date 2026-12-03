@@ -174,8 +174,33 @@ drop policy if exists "Staff Access" on public.registro_spese;
 create policy "Staff full access registro_spese" on public.registro_spese
   for all to authenticated using (public.is_scout_staff()) with check (public.is_scout_staff());
 
+-- Remove every legacy authenticated-user policy for private file buckets.
 drop policy if exists "Authenticated receipt access" on storage.objects;
+drop policy if exists "Accesso in lettura scontrini per staff" on storage.objects;
+drop policy if exists "Caricamento scontrini per staff" on storage.objects;
+drop policy if exists "Eliminazione scontrini per staff" on storage.objects;
+drop policy if exists "Modifica scontrini per staff" on storage.objects;
+
+drop policy if exists "Delete storage documenti ristretto" on storage.objects;
+drop policy if exists "Download storage documenti ristretto" on storage.objects;
+drop policy if exists "Update storage documenti ristretto" on storage.objects;
+drop policy if exists "Upload storage documenti ristretto" on storage.objects;
+
+drop policy if exists "Gestione modelli riservata a staff (DELETE)" on storage.objects;
+drop policy if exists "Gestione modelli riservata a staff (INSERT)" on storage.objects;
+drop policy if exists "Gestione modelli riservata a staff (UPDATE)" on storage.objects;
+
 create policy "Staff receipt access"
 on storage.objects for all to authenticated
 using (bucket_id = 'scontrini' and public.is_scout_staff())
 with check (bucket_id = 'scontrini' and public.is_scout_staff());
+
+create policy "Staff document storage access"
+on storage.objects for all to authenticated
+using (bucket_id = 'documenti' and public.is_scout_staff())
+with check (bucket_id = 'documenti' and public.is_scout_staff());
+
+create policy "Staff template storage management"
+on storage.objects for all to authenticated
+using (bucket_id = 'modelli_documenti' and public.is_scout_staff())
+with check (bucket_id = 'modelli_documenti' and public.is_scout_staff());
