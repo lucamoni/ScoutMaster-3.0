@@ -1,9 +1,8 @@
 export const STAFF_ROLES = ['admin', 'capo_unita', 'aiuto_capo_unita'] as const
 export type StaffRole = typeof STAFF_ROLES[number]
-export const APP_ROLES = [...STAFF_ROLES, 'rs'] as const
-export type AppRole = typeof APP_ROLES[number]
+export const RS_ROLE = 'rs' as const
+export type AppRole = StaffRole | typeof RS_ROLE
 export const ROLE_LABELS: Record<StaffRole, string> = { admin: 'ADMIN', capo_unita: 'CAPO UNITÀ', aiuto_capo_unita: 'AIUTO CAPO UNITÀ' }
-export const APP_ROLE_LABELS: Record<AppRole, string> = { ...ROLE_LABELS, rs: 'ROVER / SCOLTA (R/S)' }
 
 type RoleUser = { email?: string; app_metadata?: Record<string, unknown>; banned_until?: string }
 export function getStaffRole(user: RoleUser, adminEmails = ''): StaffRole | null {
@@ -17,10 +16,10 @@ export function getStaffRole(user: RoleUser, adminEmails = ''): StaffRole | null
 }
 export function getAppRole(user: RoleUser, adminEmails = ''): AppRole | null {
   if (user.app_metadata?.disabled === true || (user.banned_until && new Date(user.banned_until).getTime() > Date.now())) return null
-  if (typeof user.app_metadata?.role === 'string' && user.app_metadata.role.toLowerCase() === 'rs') return 'rs'
+  if (typeof user.app_metadata?.role === 'string' && user.app_metadata.role.toLowerCase() === RS_ROLE) return RS_ROLE
   return getStaffRole(user, adminEmails)
 }
-export const isRsUser = (user: RoleUser) => user.app_metadata?.role === 'rs'
+export const isRSUser = (user: RoleUser) => user.app_metadata?.role === RS_ROLE
 export const canManageSystem = (role: StaffRole | null) => role === 'admin' || role === 'capo_unita'
 export function hasTreasurerQualification(user: RoleUser, adminEmails = '') {
   if (!getStaffRole(user, adminEmails)) return false
