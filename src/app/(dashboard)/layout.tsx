@@ -35,7 +35,8 @@ export default async function DashboardLayout({
   let selectedYear: string
   let availableYears: string[]
   if (isRS) {
-    selectedYear = await getWorkingYear()
+    const { data: setting } = await createAdminClient().from('impostazioni').select('valore').eq('chiave', 'anno_scout_corrente').maybeSingle()
+    selectedYear = await getWorkingYear(setting?.valore)
     availableYears = [selectedYear]
   } else {
     const [{ data: settings }, { data: oldestMovement }, { data: oldestQuote }, { data: oldestEvent }, { data: oldestRoster }] = await Promise.all([
