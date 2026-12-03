@@ -52,7 +52,9 @@ export async function updateSession(request: NextRequest) {
     )
   }
 
-  if (authError) {
+  // An absent session is expected for signed-out visitors, especially on /login.
+  // Treat it as unauthenticated; reserve 503 for genuine verification failures.
+  if (authError && authError.name !== 'AuthSessionMissingError') {
     console.error('[auth] Supabase verification returned an error:', authError)
     return NextResponse.json(
       { error: 'Servizio di autenticazione temporaneamente non disponibile. Riprova tra qualche secondo.' },
