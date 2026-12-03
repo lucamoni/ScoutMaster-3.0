@@ -1,4 +1,4 @@
-import { requireAuthenticatedUser } from '@/lib/security/auth'
+import { requireApplicationUser } from '@/lib/security/auth'
 import { advanceOptions, freshUser } from '@/lib/reimbursements/server'
 import { canValidateReimbursement } from '@/lib/reimbursements/model'
 import { listStaffShares } from '@/lib/staffAdvances/server'
@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Spese dei capi da recuperare | ScoutMaster 3.0' }
 
 export default async function Page() {
-  const user = await freshUser(await requireAuthenticatedUser())
+  const user = await freshUser((await requireApplicationUser()).user)
   const canManage = canValidateReimbursement(user, process.env.ADMIN_EMAILS || '')
   const [year, users, result] = await Promise.all([
     getWorkingYear(),
