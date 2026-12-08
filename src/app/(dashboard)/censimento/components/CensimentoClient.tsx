@@ -70,7 +70,7 @@ export default function CensimentoClient({
   const [paymentTarget, setPaymentTarget] = useState<Ragazzo | null>(null)
   const [paymentFile, setPaymentFile] = useState<File | null>(null)
   const [paymentMethod, setPaymentMethod] = useState<'Contanti' | 'Bonifico' | 'Carta'>('Bonifico')
-  const [paymentAmount, setPaymentAmount] = useState('')
+  const [paymentQuotaType, setPaymentQuotaType] = useState<'standard' | 'fratelli'>('standard')
   const [savingPayment, setSavingPayment] = useState(false)
   const [paymentAlreadyRegistered, setPaymentAlreadyRegistered] = useState(false)
 
@@ -147,7 +147,7 @@ export default function CensimentoClient({
     if (!current || (current && !existingReceipt)) {
       setPaymentTarget(ragazzo)
       setPaymentAlreadyRegistered(Boolean(current))
-      setPaymentAmount(String(existingReceipt?.importo_pagato ?? ragazzo.importo_censimento ?? numStandard))
+      setPaymentQuotaType(Number(ragazzo.importo_censimento ?? existingReceipt?.importo_pagato) === numFratelli ? 'fratelli' : 'standard')
       setPaymentFile(null)
       setPaymentMethod(existingReceipt?.metodo_pagamento === 'Contanti' || existingReceipt?.metodo_pagamento === 'Carta' ? existingReceipt.metodo_pagamento : 'Bonifico')
       return
@@ -162,7 +162,7 @@ export default function CensimentoClient({
     if (!paymentTarget) return
     const existingReceipt = censusReceipts.find(file => file.ragazzo_id === paymentTarget.id)
     if (!paymentFile && !existingReceipt) { toast.error('Carica la ricevuta del pagamento per procedere'); return }
-    const amount = Number(paymentFile || existingReceipt?.importo_pagato == null ? paymentAmount : existingReceipt.importo_pagato)
+    const amount = Number(paymentFile || existingReceipt?.importo_pagato == null ? (paymentQuotaType === 'fratelli' ? numFratelli : numStandard) : existingReceipt.importo_pagato)
     const effectiveMethod = paymentFile || !existingReceipt?.metodo_pagamento ? paymentMethod : existingReceipt.metodo_pagamento
     if (!Number.isFinite(amount) || amount < 0) { toast.error('Inserisci una quota valida'); return }
     if (paymentFile && (!paymentFile.size || paymentFile.size > 3 * 1024 * 1024)) { toast.error('La ricevuta deve essere inferiore a 3 MB'); return }
@@ -340,7 +340,7 @@ export default function CensimentoClient({
             <DialogDescription>{paymentAlreadyRegistered ? `Il pagamento di ${paymentTarget?.nome} ${paymentTarget?.cognome} risulta già registrato. Carica la ricevuta mancante per completare Documenti e Privacy.` : `Per ${paymentTarget?.nome} ${paymentTarget?.cognome}. Il pagamento verrà inserito in Cassa secondo le impostazioni del censimento e la ricevuta sarà archiviata automaticamente.`}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <div className="space-y-1"><Label>Quota effettivamente pagata (€)</Label><Input type="number" min="0" step="0.01" value={paymentAmount} disabled={Boolean(censusReceipts.find(file => file.ragazzo_id === paymentTarget?.id)?.importo_pagato != null && !paymentFile)} onChange={event => setPaymentAmount(event.target.value)} /></div>
+            <div className="space-y-1"><Label>Tipo quota censimento</Label><Select value={paymentQuotaType} disabled={Boolean(censusReceipts.find(file => file.ragazzo_id === paymentTarget?.id)?.importo_pagato != null && !paymentFile)} onValueChange={value => setPaymentQuotaType((value || 'standard') as 'standard' | 'fratelli')}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="standard">Normale · €{numStandard}</SelectItem><SelectItem value="fratelli">Sconto fratello · €{numFratelli}</SelectItem></SelectContent></Select><p className="text-xs text-muted-foreground">Gli importi sono quelli configurati in Tariffe e calcolatore.</p></div>
             <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={paymentMethod} disabled={Boolean(censusReceipts.find(file => file.ragazzo_id === paymentTarget?.id)?.metodo_pagamento && !paymentFile)} onValueChange={value => setPaymentMethod((value || 'Bonifico') as 'Contanti' | 'Bonifico' | 'Carta')}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Bonifico</SelectItem><SelectItem value="Carta">Carta</SelectItem></SelectContent></Select></div>
             <div className="space-y-1"><Label>Ricevuta / contabile (PDF o foto)</Label><Input type="file" accept="image/*,application/pdf" onChange={event => setPaymentFile(event.target.files?.[0] || null)} /></div>
           </div>
