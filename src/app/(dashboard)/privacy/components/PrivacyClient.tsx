@@ -69,8 +69,6 @@ interface ArchivedDocumentFile {
   metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta' | null
   evento_id?: string | null
   tipo_evento?: 'CI' | 'CE' | null
-  importo_pagato?: number | null
-  metodo_pagamento?: 'Contanti' | 'Bonifico' | null
 }
 
 export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazzi: Ragazzo[]; currentYear: string }) {
