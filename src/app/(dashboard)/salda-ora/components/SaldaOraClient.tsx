@@ -312,17 +312,47 @@ export default function SaldaOraClient({
     try {
       const normYear = normalizeAnnoScout(currentYear)
 
-      // Censimento: mantiene sincronizzati stato e prima nota.
-      const censusPaid = !modalSelections.censimento
-      const { error: censusError } = await annualBoyUpdate(r.id, { quota_censimento: censusPaid } as Database['public']['Tables']['ragazzi']['Update'], currentYear, { method: modalSelections.metodo })
+      const debtInfo = computeBoyDebt(r)
+      const dueEventIds = new Set(
+        debtInfo.unpaidEventDetails
+          .map(event => event.eventoId)
+          .filter((eventoId): eventoId is string => Boolean(eventoId))
+      )
 
-      if (censusError) {
-        throw censusError
+      // Censimento: il metodo viene scritto solo quando il pagamento passa da
+      // non pagato a pagato. Un semplice salvataggio non deve sovrascrivere il metodo storico.
+      const wasCensusPaid = r.quota_censimento === true
+      const censusPaid = !modalSelections.censimento
+      if (censusPaid !== wasCensusPaid) {
+        const { error: censusError } = await annualBoyUpdate(
+          r.id,
+          { quota_censimento: censusPaid } as Database['public']['Tables']['ragazzi']['Update'],
+          currentYear,
+          censusPaid ? { method: modalSelections.metodo } : undefined
+        )
+        if (censusError) throw censusError
+        setRagazzi(prev => prev.map(item => item.id === r.id ? { ...item, quota_censimento: censusPaid } : item))
       }
 
-      setRagazzi(prev => prev.map(item => item.id === r.id ? { ...item, quota_censimento: censusPaid } : item))
+      // Quote Mensili: conserva i metodi già registrati e applica quello scelto
+      // solo alle mensilità che vengono saldate in questa operazione.
+      const previousQuote = quote.find(item =>
+        item.ragazzo_id === r.id && normalizeAnnoScout(item.anno_scout) === normYear
+      )
+      let previousMonthlyMovements: Array<{ riferimento_quota: string | null; metodo: string | null }> = []
+      if (previousQuote?.id) {
+        const { data: previousMovements, error: previousMovementsError } = await supabase
+          .from('registro_spese')
+          .select('riferimento_quota, metodo')
+          .eq('quota_mensile_id', previousQuote.id)
+          .in('riferimento_quota', activeMonths)
+        if (previousMovementsError) throw previousMovementsError
+        previousMonthlyMovements = previousMovements || []
+      }
+      const previousMonthlyMethods = new Map(
+        previousMonthlyMovements.map(movement => [movement.riferimento_quota, movement.metodo])
+      )
 
-      // Quote Mensili
       const monthUpdatePayload: Record<string, boolean> = {}
       activeMonths.forEach(m => {
         monthUpdatePayload[m] = !modalSelections.months.includes(m)
@@ -339,20 +369,34 @@ export default function SaldaOraClient({
 
       if (quoteError || !savedQuote) throw quoteError || new Error('Quota mensile non salvata')
 
-      const previousQuote = quote.find(item =>
-        item.ragazzo_id === r.id && normalizeAnnoScout(item.anno_scout) === normYear
-      )
       try {
         for (const month of activeMonths) {
-          await syncQuotaMovement(r, savedQuote.id, month, !modalSelections.months.includes(month), modalSelections.metodo)
+          const wasPaid = previousQuote?.[month] === true
+          const shouldBePaid = !modalSelections.months.includes(month)
+          if (wasPaid === shouldBePaid) continue
+          await syncQuotaMovement(
+            r,
+            savedQuote.id,
+            month,
+            shouldBePaid,
+            shouldBePaid ? modalSelections.metodo : undefined
+          )
         }
       } catch (movementError) {
         const rollbackPayload = Object.fromEntries(
           activeMonths.map(month => [month, previousQuote?.[month] === true])
         ) as Database['public']['Tables']['quote_mensili']['Update']
-        await supabase.from('quote_mensili').update(rollbackPayload).eq('id', savedQuote.id)
+        const { error: rollbackError } = await supabase.from('quote_mensili').update(rollbackPayload).eq('id', savedQuote.id)
+        if (rollbackError) throw new Error(`Errore ripristino quote: ${rollbackError.message}`)
         for (const month of activeMonths) {
-          await syncQuotaMovement(r, savedQuote.id, month, previousQuote?.[month] === true)
+          const wasPaid = previousQuote?.[month] === true
+          await syncQuotaMovement(
+            r,
+            savedQuote.id,
+            month,
+            wasPaid,
+            wasPaid ? previousMonthlyMethods.get(month) ?? undefined : undefined
+          )
         }
         throw movementError
       }
@@ -362,16 +406,17 @@ export default function SaldaOraClient({
         savedQuote,
       ])
 
-      // Aggiorna soltanto eventi ai quali il ragazzo è già iscritto. Scorrere
-      // tutti gli eventi creerebbe partecipazioni involontarie tramite l'upsert.
+      // Salda soltanto le pendenze evento effettive. Le partecipazioni già pagate,
+      // assenti o senza presenza non devono essere modificate né cambiare metodo.
       const scoutParticipations = partecipazioni.filter(part =>
         part.ragazzo_id === r.id && Boolean(part.evento_id)
       )
       for (const participation of scoutParticipations) {
         const eventoId = participation.evento_id
-        if (!eventoId) continue
-        const isPaid = !modalSelections.eventi.includes(eventoId)
-        await syncEventoPagamento(r.id, eventoId, isPaid, modalSelections.metodo)
+        if (!eventoId || participation.riscosso === true || !dueEventIds.has(eventoId)) continue
+        const shouldBePaid = !modalSelections.eventi.includes(eventoId)
+        if (!shouldBePaid) continue
+        await syncEventoPagamento(r.id, eventoId, true, modalSelections.metodo)
       }
 
       router.refresh()
