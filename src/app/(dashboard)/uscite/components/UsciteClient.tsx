@@ -353,8 +353,9 @@ export default function UsciteClient({
     
     const newStato = field === 'stato_presenza' ? (value as string) : (existing?.stato_presenza || 'Assente')
     const newRiscosso = field === 'riscosso' ? (value as boolean) : (existing?.riscosso || false)
-    const newMetodo = field === 'metodo_pagamento' ? toCanonicalMetodo(value as string) : toCanonicalMetodo(existing?.metodo_pagamento || evento?.metodo_pagamento)
-    const newQuota = field === 'quota_dovuta' ? (value as number | null) : (existing?.quota_dovuta ?? null)
+    const savedReceipt = archivedReceipts.find(file => file.ragazzo_id === ragazzoId && file.evento_id === eventoId)
+    const newMetodo = field === 'metodo_pagamento' ? toCanonicalMetodo(value as string) : (field === 'riscosso' && value === true && savedReceipt?.metodo_pagamento ? savedReceipt.metodo_pagamento : toCanonicalMetodo(existing?.metodo_pagamento || evento?.metodo_pagamento))
+    const newQuota = field === 'quota_dovuta' ? (value as number | null) : (field === 'riscosso' && value === true && savedReceipt?.importo_pagato != null ? savedReceipt.importo_pagato : (existing?.quota_dovuta ?? null))
 
     const payloadState: Partecipazione = {
       id: existing?.id || 'temp-' + ragazzoId + '-' + eventoId,
@@ -382,8 +383,8 @@ export default function UsciteClient({
           eventoId,
           statoPresenza: field === 'stato_presenza' ? (value as string) : undefined,
           riscosso: field === 'riscosso' ? (value as boolean) : undefined,
-          metodoPagamento: field === 'metodo_pagamento' ? (value as string) : undefined,
-          quotaDovuta: field === 'quota_dovuta' ? (value as number | null) : undefined
+          metodoPagamento: field === 'metodo_pagamento' ? (value as string) : (field === 'riscosso' && value === true && savedReceipt?.metodo_pagamento ? savedReceipt.metodo_pagamento : undefined),
+          quotaDovuta: field === 'quota_dovuta' ? (value as number | null) : (field === 'riscosso' && value === true && savedReceipt?.importo_pagato != null ? savedReceipt.importo_pagato : undefined)
         })
       })
 
