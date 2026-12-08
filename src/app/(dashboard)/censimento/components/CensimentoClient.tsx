@@ -46,7 +46,10 @@ export default function CensimentoClient({
   const [includeCensus, setIncludeCensus] = useState(initialIncludeCensus)
   const [savingAccounting, setSavingAccounting] = useState(false)
   const router = useRouter()
-  useEffect(() => { setRagazzi(initialRagazzi) }, [initialRagazzi])
+  useEffect(() => {
+    const receiptBoyIds = new Set(censusReceipts.map(file => file.ragazzo_id))
+    setRagazzi(initialRagazzi.map(boy => ({ ...boy, ricevuta_censimento: receiptBoyIds.has(boy.id) })))
+  }, [initialRagazzi, censusReceipts])
   useEffect(() => { setIncludeCensus(initialIncludeCensus) }, [initialIncludeCensus])
   const [censusReceipts, setCensusReceipts] = useState<ArchivedAnnualDocument[]>([])
   useEffect(() => {
@@ -76,7 +79,10 @@ export default function CensimentoClient({
   useEffect(() => {
     const refresh = async () => {
       const { data } = await annualBoys(currentYear)
-      if (data) setRagazzi(data.filter(item => item.attivo))
+      if (data) {
+        const receiptBoyIds = new Set(censusReceipts.map(file => file.ragazzo_id))
+        setRagazzi(data.filter(item => item.attivo).map(boy => ({ ...boy, ricevuta_censimento: receiptBoyIds.has(boy.id) })))
+      }
     }
     const channel = supabase
       .channel('censimento_realtime')
@@ -88,7 +94,7 @@ export default function CensimentoClient({
       supabase.removeChannel(channel)
       window.removeEventListener('focus', refresh)
     }
-  }, [supabase, currentYear])
+  }, [supabase, currentYear, censusReceipts])
 
   const numStandard = Number(quotaStandard) || 45
   const numFratelli = Number(quotaFratelli) || 35
