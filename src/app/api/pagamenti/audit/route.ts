@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     let query = supabase.from('payment_audit_logs').select('*').order('created_at', { ascending: false }).limit(limit)
 
     const table = url.searchParams.get('table')
-    if (table && ['ragazzi', 'quote_mensili', 'partecipazioni_eventi', 'registro_spese', 'api_sync'].includes(table)) {
+    if (table && ['ragazzi', 'ragazzi_anni', 'quote_mensili', 'partecipazioni_eventi', 'registro_spese', 'api_sync'].includes(table)) {
       query = query.eq('source_table', table)
     }
     const boyId = url.searchParams.get('ragazzo_id')
