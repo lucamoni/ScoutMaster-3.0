@@ -44,6 +44,7 @@ export default function CensimentoClient({
   const [quotaFratelli, setQuotaFratelli] = useState(initialQuotaFratelli)
   const [isSaving, setIsSaving] = useState(false)
   const [includeCensus, setIncludeCensus] = useState(initialIncludeCensus)
+  const [censusReceipts, setCensusReceipts] = useState<ArchivedAnnualDocument[]>([])
   const [savingAccounting, setSavingAccounting] = useState(false)
   const router = useRouter()
   useEffect(() => {
@@ -51,7 +52,6 @@ export default function CensimentoClient({
     setRagazzi(initialRagazzi.map(boy => ({ ...boy, ricevuta_censimento: receiptBoyIds.has(boy.id) })))
   }, [initialRagazzi, censusReceipts])
   useEffect(() => { setIncludeCensus(initialIncludeCensus) }, [initialIncludeCensus])
-  const [censusReceipts, setCensusReceipts] = useState<ArchivedAnnualDocument[]>([])
   useEffect(() => {
     let active = true
     loadAnnualDocuments(currentYear).then(data => {
@@ -477,7 +477,7 @@ export default function CensimentoClient({
                 <div className="flex flex-wrap justify-between items-center gap-2">
                   <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer touch-min">
                     <Checkbox 
-                      checked={r.ricevuta_censimento === true}
+                      checked={censusReceipts.some(file => file.ragazzo_id === r.id)}
                       disabled
                       className="h-4 w-4"
                     />
