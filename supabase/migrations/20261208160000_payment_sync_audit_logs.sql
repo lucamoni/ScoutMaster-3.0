@@ -58,12 +58,20 @@ DECLARE
 BEGIN
   source_uuid := COALESCE(NULLIF(new_row ->> 'id', '')::uuid, NULLIF(old_row ->> 'id', '')::uuid);
   boy_uuid := COALESCE(NULLIF(new_row ->> 'ragazzo_id', '')::uuid, NULLIF(old_row ->> 'ragazzo_id', '')::uuid);
+  IF TG_TABLE_NAME = 'ragazzi' THEN boy_uuid := source_uuid; END IF;
   event_uuid := COALESCE(NULLIF(new_row ->> 'evento_id', '')::uuid, NULLIF(old_row ->> 'evento_id', '')::uuid);
   monthly_uuid := CASE WHEN TG_TABLE_NAME = 'quote_mensili'
     THEN source_uuid
     ELSE COALESCE(NULLIF(new_row ->> 'quota_mensile_id', '')::uuid, NULLIF(old_row ->> 'quota_mensile_id', '')::uuid) END;
   movement_uuid := CASE WHEN TG_TABLE_NAME = 'registro_spese' THEN source_uuid
     ELSE COALESCE(NULLIF(new_row ->> 'partecipazione_evento_id', '')::uuid, NULLIF(old_row ->> 'partecipazione_evento_id', '')::uuid) END;
+
+  IF TG_TABLE_NAME = 'registro_spese' AND movement_uuid IS NOT NULL THEN
+    SELECT COALESCE(event_uuid, p.evento_id), COALESCE(boy_uuid, p.ragazzo_id)
+    INTO event_uuid, boy_uuid
+    FROM public.partecipazioni_eventi AS p
+    WHERE p.id = COALESCE(NULLIF(new_row ->> 'partecipazione_evento_id', '')::uuid, NULLIF(old_row ->> 'partecipazione_evento_id', '')::uuid);
+  END IF;
 
   IF TG_TABLE_NAME = 'partecipazioni_eventi' THEN
     paid_old := NULLIF(old_row ->> 'riscosso', '')::boolean;
