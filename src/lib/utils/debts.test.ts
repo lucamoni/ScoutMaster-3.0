@@ -22,7 +22,7 @@ describe('calcolo pendenze', () => {
       quote: [{ ragazzo_id: scout.id, anno_scout: '2026/2027', novembre: true, dicembre: false }],
       events: [{ id: 'event-1', nome_evento: 'Campo', quota_standard: 40 }],
       participations: [
-        { ragazzo_id: scout.id, evento_id: 'event-1', riscosso: false, quota_dovuta: 35 },
+        { ragazzo_id: scout.id, evento_id: 'event-1', riscosso: false, quota_dovuta: 35, stato_presenza: 'Presente' },
         { ragazzo_id: scout.id, evento_id: 'event-2', riscosso: true, quota_dovuta: 100 },
       ],
       currentYear: '2026-2027',
@@ -44,7 +44,7 @@ describe('calcolo pendenze', () => {
       scout: { ...scout, importo_censimento: 30 },
       quote: [],
       events: [{ id: 'event-1', nome_evento: 'Uscita', quota_standard: 20 }],
-      participations: [{ ragazzo_id: scout.id, evento_id: 'event-1', riscosso: false, quota_dovuta: null }],
+      participations: [{ ragazzo_id: scout.id, evento_id: 'event-1', riscosso: false, quota_dovuta: null, stato_presenza: 'Presente' }],
       currentYear: '2026-2027',
       activeMonths: [],
       monthlyFee: 10,
@@ -56,12 +56,45 @@ describe('calcolo pendenze', () => {
     expect(result.totalDebt).toBe(50)
   })
 
+
+  it('non conteggia presenze vuote o assenti e include Presenti/Pendolari anche in maiuscolo', () => {
+    const result = calculateScoutDebt({
+      scout: { ...scout, quota_censimento: true },
+      quote: [],
+      events: [
+        { id: 'empty', nome_evento: 'Vuota', quota_standard: 10 },
+        { id: 'absent', nome_evento: 'Assente', quota_standard: 10 },
+        { id: 'present', nome_evento: 'Presente', quota_standard: 10 },
+        { id: 'commuter', nome_evento: 'Pendolare', quota_standard: 10 },
+        { id: 'legacy', nome_evento: 'Presente legacy', quota_standard: 10 },
+        { id: 'legacy-commuter', nome_evento: 'Pendolare legacy', quota_standard: 10 },
+      ],
+      participations: [
+        { ragazzo_id: scout.id, evento_id: 'empty', riscosso: false, quota_dovuta: 10, stato_presenza: null },
+        { ragazzo_id: scout.id, evento_id: 'absent', riscosso: false, quota_dovuta: 10, stato_presenza: 'ASSENTE' },
+        { ragazzo_id: scout.id, evento_id: 'present', riscosso: false, quota_dovuta: 10, stato_presenza: 'Presente' },
+        { ragazzo_id: scout.id, evento_id: 'commuter', riscosso: false, quota_dovuta: 10, stato_presenza: 'Pendolare' },
+        { ragazzo_id: scout.id, evento_id: 'legacy', riscosso: false, quota_dovuta: 10, stato_presenza: 'PRESENTE' },
+        { ragazzo_id: scout.id, evento_id: 'legacy-commuter', riscosso: false, quota_dovuta: 10, stato_presenza: 'PENDOLARE' },
+      ],
+      currentYear: '2026-2027',
+      activeMonths: [],
+      monthlyFee: 10,
+      censusFee: 45,
+    })
+
+    expect(result.unpaidEventDetails.map(item => item.eventoId)).toEqual([
+      'present', 'commuter', 'legacy', 'legacy-commuter',
+    ])
+    expect(result.eventiDebt).toBe(40)
+  })
+
   it('non propaga NaN o importi negativi nei totali', () => {
     const result = calculateScoutDebt({
       scout: { ...scout, importo_censimento: -5 },
       quote: [],
       events: [{ id: 'event-1', nome_evento: 'Uscita', quota_standard: 15 }],
-      participations: [{ ragazzo_id: scout.id, evento_id: 'event-1', riscosso: false, quota_dovuta: Number.NaN }],
+      participations: [{ ragazzo_id: scout.id, evento_id: 'event-1', riscosso: false, quota_dovuta: Number.NaN, stato_presenza: 'Presente' }],
       currentYear: '2026-2027',
       activeMonths: ['novembre'],
       monthlyFee: Number.NaN,
