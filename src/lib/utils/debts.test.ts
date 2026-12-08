@@ -1,7 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import { calculateScoutDebt, getScoutMonthsUpTo } from './debts'
+import { calculateScoutDebt, getEventIdsToSettle, getScoutMonthsUpTo } from './debts'
 
 const scout = { id: 'scout-1', quota_censimento: false, importo_censimento: null }
+
+
+describe('salvataggio selettivo eventi', () => {
+  it('salda solo le pendenze non pagate incluse tra gli eventi dovuti', () => {
+    const updates = getEventIdsToSettle(
+      [
+        { evento_id: 'already-paid', riscosso: true },
+        { evento_id: 'absent', riscosso: false },
+        { evento_id: 'selected-unpaid', riscosso: false },
+        { evento_id: 'unchecked-unpaid', riscosso: false },
+        { evento_id: null, riscosso: false },
+      ],
+      ['selected-unpaid', 'unchecked-unpaid'],
+      ['selected-unpaid']
+    )
+
+    expect(updates).toEqual(['unchecked-unpaid'])
+  })
+})
 
 describe('mensilità scout esigibili', () => {
   it('non chiede mensilità prima di novembre', () => {
