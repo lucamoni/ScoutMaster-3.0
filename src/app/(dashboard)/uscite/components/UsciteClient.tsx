@@ -98,6 +98,7 @@ export default function UsciteClient({
       const response = await fetch('/api/uscite/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ragazziIds: [receiptTarget.boy.id], eventoId: receiptTarget.event.id, riscosso: true, metodoPagamento: receiptTarget.method, quotaDovuta: amount, aggiornaMetodoEvento: false }) })
       const result = await response.json()
       if (!response.ok || !result.success) throw new Error(result.error || 'Pagamento non registrato in Cassa')
+      if (result.warning) toast.warning(result.warning)
       const updated = result.updatedPartecipazioni?.[0] as Partecipazione | undefined
       if (updated) setPartecipazioni(prev => [...prev.filter(p => !(p.ragazzo_id === updated.ragazzo_id && p.evento_id === updated.evento_id)), updated])
       toast.success('Ricevuta archiviata e pagamento registrato nella Cassa Reparto')
