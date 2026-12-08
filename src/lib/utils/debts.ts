@@ -86,7 +86,14 @@ export function calculateScoutDebt({
   const quoteDebt = unpaidMonths.length * monthlyQuotaAmount
 
   const unpaidEventDetails = participations
-    .filter(item => item.ragazzo_id === scout.id && item.riscosso !== true && item.stato_presenza !== 'Assente' && events.some(event => event.id === item.evento_id))
+    .filter(item => {
+      const attendance = String(item.stato_presenza || '').trim().toUpperCase()
+      const isChargeableAttendance = attendance === 'PRESENTE' || attendance === 'PENDOLARE'
+      return item.ragazzo_id === scout.id
+        && item.riscosso !== true
+        && isChargeableAttendance
+        && events.some(event => event.id === item.evento_id)
+    })
     .map(item => {
       const event = events.find(candidate => candidate.id === item.evento_id)
       const eventFee = validAmount(event?.quota_standard)
