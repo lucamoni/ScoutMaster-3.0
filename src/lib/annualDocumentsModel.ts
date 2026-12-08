@@ -37,8 +37,8 @@ export function groupAnnualDocuments(records: AnnualDocumentRecord[], year: stri
     const data = object(record.dati)
     if (!data) { if (record.anno_scout === 'legacy') result.legacyUnrecognized++; continue }
     const legacy = record.anno_scout === 'legacy'
-    // Compatibilità con l'archivio precedente: le ricevute censimento erano salvate come quota_censimento.
-    // Normalizziamo solo il metadato in lettura, senza spostare o riscrivere il file originale.
+    // `quota_censimento` era una vecchia etichetta dello stesso documento: in lettura
+    // viene sempre esposto con l'unica categoria canonica `ricevuta_censimento`.
     const normalizedData = record.kind === 'file' && data.tipo_documento === 'quota_censimento'
       ? { ...data, tipo_documento: 'ricevuta_censimento' }
       : data
