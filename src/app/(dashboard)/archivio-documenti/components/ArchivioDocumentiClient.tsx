@@ -408,7 +408,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
           <div className="space-y-4 py-2 text-xs">
             <div className="space-y-1">
               <Label>Tipo Documento</Label>
-              <Select value={uploadTipoDoc} onValueChange={(value) => setUploadTipoDoc(value ?? 'foglio_privacy_firmato')}>
+              <Select value={uploadTipoDoc} onValueChange={(value) => { const next = value ?? 'foglio_privacy_firmato'; setUploadTipoDoc(next); if (next === 'ricevuta_pagamento_ci' || next === 'ricevuta_pagamento_ce') setUploadMetodo('Bonifico') }}>
                 <SelectTrigger className="h-9 text-xs">
                   <SelectValue placeholder="Tipo Documento" />
                 </SelectTrigger>
