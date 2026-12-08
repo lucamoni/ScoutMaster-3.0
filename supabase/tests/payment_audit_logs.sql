@@ -12,7 +12,7 @@ BEGIN
   VALUES ('Audit', 'PaymentTest', false) RETURNING id INTO boy_id;
 
   INSERT INTO public.ragazzi_anni (ragazzo_id, anno_scout, snapshot, attivo)
-  VALUES (boy_id, annual_year, jsonb_build_object('nome', 'Audit', 'cognome', 'PaymentTest', 'quota_censimento', false, 'importo_censimento', 45), true);
+  VALUES (boy_id, annual_year, jsonb_build_object('id', boy_id, 'attivo', true, 'nome', 'Audit', 'cognome', 'PaymentTest', 'quota_censimento', false, 'importo_censimento', 45), true);
   UPDATE public.ragazzi_anni
   SET snapshot = jsonb_set(snapshot, '{quota_censimento}', 'true'::jsonb)
   WHERE ragazzo_id = boy_id AND anno_scout = annual_year;
