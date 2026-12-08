@@ -168,18 +168,6 @@ export default function CensimentoClient({
     } finally { setSavingPayment(false) }
   }
 
-  const toggleRicevuta = async (id: string, current: boolean | null) => {
-    const newVal = !current
-    if (newVal) { toast.info('Per spuntare la ricevuta, carica il documento dall’Archivio Documenti'); return }
-    setRagazzi(prev => prev.map(r => r.id === id ? { ...r, ricevuta_censimento: newVal } : r))
-    const { error } = await annualBoyUpdate(id, { ricevuta_censimento: newVal } as Database['public']['Tables']['ragazzi']['Update'], currentYear)
-
-    if (error) {
-      setRagazzi(prev => prev.map(r => r.id === id ? { ...r, ricevuta_censimento: current } : r))
-      toast.error('Ricevuta non aggiornata')
-    }
-  }
-
   const updateImportoRagazzo = async (id: string, val: number | null) => {
     const previous = ragazzi.find(item => item.id === id)
     setRagazzi(prev => prev.map(item => item.id === id ? { ...item, importo_censimento: val } : item))
@@ -373,7 +361,7 @@ export default function CensimentoClient({
                       <div className="flex justify-center">
                         <Checkbox 
                           checked={r.ricevuta_censimento === true}
-                          onCheckedChange={() => toggleRicevuta(r.id, r.ricevuta_censimento)}
+                          disabled
                           className="h-4 w-4 rounded border-gray-300"
                         />
                       </div>
