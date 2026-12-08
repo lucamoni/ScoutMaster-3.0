@@ -7,8 +7,10 @@ import { getCurrentAnnoScout, toCanonicalMetodo } from '@/lib/utils/payment'
 const PRESENCE_STATES = new Set(['Presente', 'Assente', 'Pendolare'])
 
 export async function POST(request: Request) {
+  let actorId: string | null = null
   try {
-    await requireRole(['admin', 'capo', 'tesoriere'])
+    const auth = await requireRole(['admin', 'capo', 'tesoriere'])
+    actorId = auth.user.id
     const body = await request.json() as {
       ragazziIds?: string[]
       eventoId?: string
@@ -94,6 +96,20 @@ export async function POST(request: Request) {
       } else {
         updatedEventoMetodo = targetMetodo
       }
+    }
+
+    const { error: auditError } = await supabase.from('payment_audit_logs').insert({
+      actor_id: actorId,
+      source_table: 'api_sync',
+      source_id: eventoId,
+      operation: 'SYNC',
+      evento_id: eventoId,
+      before_data: { ragazzi_ids: ragazziIds },
+      after_data: { ragazzi_ids: ragazziIds, riscosso: riscosso ?? null, metodo_pagamento: metodoPagamento ?? null, count: saved.length },
+    })
+    if (auditError) {
+      console.error('[PAYMENT AUDIT] Operazione salvata ma marker audit non scritto', auditError)
+      warning = [warning, 'Pagamento salvato, ma non è stato possibile registrare il riepilogo nello storico.'].filter(Boolean).join(' ')
     }
 
     return NextResponse.json({ success: true, updatedPartecipazioni: saved, updatedEventoMetodo, warning, count: saved.length })
