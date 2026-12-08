@@ -48,6 +48,8 @@ type Ragazzo = Database['public']['Tables']['ragazzi']['Row']
 type RagazzoUpdate = Database['public']['Tables']['ragazzi']['Update']
 type PrivacyField = 'foglio_privacy_firmato' | 'partecipazione_ci' | 'scheda_medica_ci' | 'partecipazione_ce' | 'scheda_medica_ce' | 'quota_censimento' | 'ricevuta_censimento'
 
+type DocumentCategory = { key: string; label: string; system: boolean; active: boolean }
+
 interface CustomDocPerRagazzo {
   ragazzo_id: string
   doc_id: string
@@ -74,6 +76,10 @@ interface ArchivedDocumentFile {
 export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazzi: Ragazzo[]; currentYear: string }) {
   const [ragazzi, setRagazzi] = useState<Ragazzo[]>(initialRagazzi)
   const [searchTerm, setSearchTerm] = useState('')
+  const [categories, setCategories] = useState<DocumentCategory[]>([])
+  const [isCategoriesOpen, setIsCategoriesOpen] = useState(false)
+  const [newCategoryLabel, setNewCategoryLabel] = useState('')
+  const [categoriesLoading, setCategoriesLoading] = useState(false)
 
   // Documenti personalizzati per singolo ragazzo
   const [customDocs, setCustomDocs] = useState<CustomDocPerRagazzo[]>([])
@@ -111,6 +117,15 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   useEffect(() => { setRagazzi(initialRagazzi) }, [initialRagazzi])
   useEffect(() => {
     let active = true
+    fetch('/api/documenti-categorie', { cache: 'no-store' }).then(async response => {
+      const body = await response.json()
+      if (!response.ok) throw new Error(body.error || 'Categorie non disponibili')
+      if (active) setCategories(body.categories || [])
+    }).catch(() => { if (active) toast.error('Impossibile caricare le categorie documentali') })
+    return () => { active = false }
+  }, [])
+  useEffect(() => {
+    let active = true
     setCustomDocs([]); setArchivedFiles([]); setLegacyFiles([]); setLegacyCustomDocs([]); setDocumentsError(null)
     setIsAiUploadOpen(false); setIsArchivioModalOpen(false); setIsAddCustomDocOpen(false)
     setScanResult(null); setScannedFileObj(null)
@@ -122,6 +137,40 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     }).catch(() => { if (active) setDocumentsError('Impossibile caricare i documenti. Ricarica la pagina prima di modificarli.') })
     return () => { active = false }
   }, [currentYear])
+
+  const persistCategories = async (next: DocumentCategory[]) => {
+    setCategoriesLoading(true)
+    try {
+      const response = await fetch('/api/documenti-categorie', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ categories: next }) })
+      const body = await response.json()
+      if (!response.ok) throw new Error(body.error || 'Categorie non salvate')
+      setCategories(body.categories || next)
+      toast.success('Categorie documentali aggiornate')
+    } catch (error: any) { toast.error(error.message || 'Impossibile salvare le categorie') }
+    finally { setCategoriesLoading(false) }
+  }
+  const addDocumentCategory = async () => {
+    const label = newCategoryLabel.trim()
+    if (!label) { toast.error('Inserisci il nome della categoria'); return }
+    const base = label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 45)
+    if (!base) { toast.error('Nome categoria non valido'); return }
+    if (categories.some(category => category.label.toLowerCase() === label.toLowerCase())) { toast.error('Questa categoria esiste già'); return }
+    const key = 'custom_' + base
+    if (categories.some(category => category.key === key)) { toast.error('Esiste già una categoria con questo nome'); return }
+    await persistCategories([...categories, { key, label, system: false, active: true }])
+    setNewCategoryLabel('')
+  }
+  const toggleDocumentCategory = (key: string) => {
+    const category = categories.find(item => item.key === key)
+    if (!category) return
+    void persistCategories(categories.map(item => item.key === key ? { ...item, active: !item.active } : item))
+  }
+  const removeDocumentCategory = (key: string) => {
+    const category = categories.find(item => item.key === key)
+    if (!category || category.system) return
+    if (!confirm('Rimuovere questa categoria? I file già archiviati resteranno disponibili nell’Archivio Digitale.')) return
+    void persistCategories(categories.filter(item => item.key !== key))
+  }
 
   const saveCustomDocToDb = async (item: CustomDocPerRagazzo) => {
     await saveAnnualDocument(currentYear, 'custom', item)
@@ -286,7 +335,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
 
     // Imposta la spunta per la categoria scelta dall'utente nella tendina
     const privacyField = selectedCategory as PrivacyField
-    if (['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce', 'quota_censimento', 'ricevuta_censimento'].includes(privacyField)) {
+    if (['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce', 'ricevuta_censimento'].includes(privacyField)) {
       updatePayload[privacyField] = true
     }
 
@@ -304,8 +353,10 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
 
     try {
       await autoArchiveScannedFile(scout.id, `${scout.nome} ${scout.cognome}`, getCategoryLabel(selectedCategory), selectedCategory === 'ricevuta_censimento' ? { importo_pagato: censusAmount, metodo_pagamento: censusReceiptMethod } : {})
-      const { error } = await annualBoyUpdate(scout.id, updatePayload, currentYear, selectedCategory === 'ricevuta_censimento' ? { method: censusReceiptMethod } : undefined)
-      if (error) throw error
+      if (Object.keys(updatePayload).length > 0) {
+        const { error } = await annualBoyUpdate(scout.id, updatePayload, currentYear, selectedCategory === 'ricevuta_censimento' ? { method: censusReceiptMethod } : undefined)
+        if (error) throw error
+      }
 
       toast.success(`Documento per ${scout.nome} ${scout.cognome} salvato in "${getCategoryLabel(selectedCategory)}" ed anagrafica aggiornata!`)
       setRagazzi(prev => prev.map(r => r.id === scout.id ? { ...r, ...updatePayload } : r))
@@ -384,6 +435,8 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     }
   }
 
+  const isCategoryActive = (key: string) => categories.find(category => category.key === key)?.active ?? true
+
   const hasArchivedFile = (ragazzoId: string, fieldType: PrivacyField) => {
     return archivedFiles.some(af => af.ragazzo_id === ragazzoId && (af.tipo_documento === fieldType || af.tipo_documento.includes(fieldType)))
   }
@@ -395,15 +448,14 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       case 'scheda_medica_ci': return 'Scheda Medica Campo Invernale'
       case 'partecipazione_ce': return 'Autorizzazione Campo Estivo'
       case 'scheda_medica_ce': return 'Scheda Medica Campo Estivo'
-      case 'quota_censimento': return 'Quota Censimento'
       case 'ricevuta_censimento': return 'Ricevuta Censimento'
-      default: return 'Certificato Medico / Altro Documento'
+      default: return categories.find(category => category.key === catKey)?.label || 'Certificato Medico / Altro Documento'
     }
   }
 
   const renderCell = (r: Ragazzo, field: PrivacyField) => {
-    const value = r[field] as boolean | null
-    const hasFile = field === 'quota_censimento' ? hasArchivedFile(r.id, 'ricevuta_censimento') : hasArchivedFile(r.id, field)
+    const value = field === 'ricevuta_censimento' ? hasArchivedFile(r.id, 'ricevuta_censimento') : r[field] as boolean | null
+    const hasFile = hasArchivedFile(r.id, field)
 
     return (
       <button 
@@ -438,6 +490,11 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     )
   }
 
+  const renderCustomCategoryCell = (r: Ragazzo, category: DocumentCategory) => {
+    const files = archivedFiles.filter(file => file.ragazzo_id === r.id && file.tipo_documento === category.key)
+    return <td className="p-0"><button type="button" onClick={() => { setTargetScoutForAi(r); setSelectedCategory(category.key); setIsAiUploadOpen(true) }} className={cn('w-full min-h-[44px] flex flex-col items-center justify-center border-r border-slate-100', files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50/60 text-rose-400')} title={files.length ? 'Documento presente: apri per caricarne un altro' : 'Carica documento'}>{files.length ? <><Check className="h-5 w-5"/><span className="text-[9px]">{files.length} file</span></> : <Plus className="h-4 w-4"/>}</button></td>
+  }
+
   const renderEventReceiptCell = (r: Ragazzo, tipoEvento: 'CI' | 'CE') => {
     const files = archivedFiles.filter(file => file.ragazzo_id === r.id && file.tipo_evento === tipoEvento && file.tipo_documento === `ricevuta_pagamento_${tipoEvento.toLowerCase()}`)
     return <div className={cn('min-h-[44px] flex flex-col items-center justify-center text-xs font-semibold', files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50/60 text-rose-400')} title={files.length ? `${files.length} ricevuta/e del campo archiviate` : 'Ricevuta del campo non caricata'}>
@@ -456,7 +513,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const privacyFirmati = ragazzi.filter(r => r.foglio_privacy_firmato).length
   const schedeMedicheCI = ragazzi.filter(r => r.scheda_medica_ci).length
   const schedeMedicheCE = ragazzi.filter(r => r.scheda_medica_ce).length
-  const ricevuteCensimento = ragazzi.filter(r => r.ricevuta_censimento).length
+  const ricevuteCensimento = new Set(archivedFiles.filter(file => file.tipo_documento === 'ricevuta_censimento').map(file => file.ragazzo_id)).size
 
   const getWhatsAppReminder = (r: Ragazzo) => {
     const telefono = r.genitore_1_telefono || r.genitore_2_telefono || r.telefono_ragazzo
@@ -503,6 +560,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
             <FolderArchive className="w-4 h-4 text-purple-600" /> Archivio Digitale ({archivedFiles.length})
           </Button>
 
+          <Button onClick={() => setIsCategoriesOpen(true)} variant="outline" className="border-slate-300 text-slate-800 hover:bg-slate-50 gap-2 font-medium text-xs"><FileText className="w-4 h-4 text-purple-600" /> Categorie documenti</Button>
           <Button onClick={() => setIsBulkOpen(true)} variant="outline" className="border-slate-300 text-slate-800 hover:bg-slate-50 gap-2 font-medium text-xs">
             <Users className="w-4 h-4 text-agesci-blue" /> Azione Squadriglia
           </Button>
@@ -583,15 +641,15 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
             <thead className="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200/80">
               <tr>
                 <th className="sticky left-0 z-20 w-36 min-w-36 max-w-36 bg-slate-50 px-3 py-3 border-r border-slate-200/80 shadow-[2px_0_4px_-2px_rgba(15,23,42,0.15)] md:w-48 md:min-w-48 md:max-w-48">Esploratore / Guida</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Privacy</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Part. CI</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Medica CI</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Part. CE</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Medica CE</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Quota Cens.</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta Cens.</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta CI</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta CE</th>
+                {isCategoryActive('foglio_privacy_firmato') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Privacy</th>}
+                {isCategoryActive('partecipazione_ci') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Part. CI</th>}
+                {isCategoryActive('scheda_medica_ci') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Medica CI</th>}
+                {isCategoryActive('partecipazione_ce') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Part. CE</th>}
+                {isCategoryActive('scheda_medica_ce') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Medica CE</th>}
+                                {isCategoryActive('ricevuta_censimento') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta Cens.</th>}
+                {isCategoryActive('ricevuta_pagamento_ci') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta CI</th>}
+                {isCategoryActive('ricevuta_pagamento_ce') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta CE</th>}
+                {categories.filter(category => !category.system && category.active).map(category => <th key={category.key} className="px-3 py-3 text-center border-r border-slate-200/80 min-w-28">{category.label}</th>)}
                 <th className="px-3 py-3 border-r border-slate-200/80">Documenti Specifici / Caricamento AI Singolo</th>
                 <th className="px-3 py-3 text-center w-16">WA</th>
               </tr>
@@ -608,15 +666,15 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                       <div className="break-words font-semibold text-slate-900">{r.nome} {r.cognome}</div>
                       <div className="text-xs text-slate-500 font-normal">{r.pattuglia || 'Nessuna Pattuglia'}</div>
                     </td>
-                    <td className="p-0">{renderCell(r, 'foglio_privacy_firmato')}</td>
-                    <td className="p-0">{renderCell(r, 'partecipazione_ci')}</td>
-                    <td className="p-0">{renderCell(r, 'scheda_medica_ci')}</td>
-                    <td className="p-0">{renderCell(r, 'partecipazione_ce')}</td>
-                    <td className="p-0">{renderCell(r, 'scheda_medica_ce')}</td>
-                    <td className="p-0">{renderCell(r, 'quota_censimento')}</td>
-                    <td className="p-0">{renderCell(r, 'ricevuta_censimento')}</td>
-                    <td className="p-0">{renderEventReceiptCell(r, 'CI')}</td>
-                    <td className="p-0">{renderEventReceiptCell(r, 'CE')}</td>
+                    {isCategoryActive('foglio_privacy_firmato') && <td className="p-0">{renderCell(r, 'foglio_privacy_firmato')}</td>}
+                    {isCategoryActive('partecipazione_ci') && <td className="p-0">{renderCell(r, 'partecipazione_ci')}</td>}
+                    {isCategoryActive('scheda_medica_ci') && <td className="p-0">{renderCell(r, 'scheda_medica_ci')}</td>}
+                    {isCategoryActive('partecipazione_ce') && <td className="p-0">{renderCell(r, 'partecipazione_ce')}</td>}
+                    {isCategoryActive('scheda_medica_ce') && <td className="p-0">{renderCell(r, 'scheda_medica_ce')}</td>}
+                    {isCategoryActive('ricevuta_censimento') && <td className="p-0">{renderCell(r, 'ricevuta_censimento')}</td>}
+                    {isCategoryActive('ricevuta_pagamento_ci') && <td className="p-0">{renderEventReceiptCell(r, 'CI')}</td>}
+                    {isCategoryActive('ricevuta_pagamento_ce') && <td className="p-0">{renderEventReceiptCell(r, 'CE')}</td>}
+                    {categories.filter(category => !category.system && category.active).map(category => renderCustomCategoryCell(r, category))}
 
                     {/* Colonna Documenti Personalizzati & Azioni Caricamento AI per Persona */}
                     <td className="min-w-64 px-3 py-2 border-r border-slate-100">
@@ -697,6 +755,15 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
         </div>
       </div>
 
+      <Dialog open={isCategoriesOpen} onOpenChange={setIsCategoriesOpen}>
+        <DialogContent className="sm:max-w-[560px] max-h-[85vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Gestione categorie documentali</DialogTitle><DialogDescription>Le categorie già collegate alle funzioni del reparto sono protette. Puoi aggiungere categorie personalizzate, disattivarle o rimuoverle.</DialogDescription></DialogHeader>
+          <div className="flex gap-2"><Input value={newCategoryLabel} onChange={event => setNewCategoryLabel(event.target.value)} placeholder="Es. Certificato piscina" maxLength={80}/><Button onClick={addDocumentCategory} disabled={categoriesLoading || !newCategoryLabel.trim()}><Plus className="w-4 h-4 mr-1"/>Aggiungi</Button></div>
+          <div className="space-y-2">{categories.map(category => <div key={category.key} className="flex items-center justify-between gap-3 rounded-lg border p-3"><div className="min-w-0"><div className="font-medium text-sm">{category.label}</div><div className="text-xs text-slate-500">{category.system ? 'Categoria di sistema · non eliminabile' : 'Categoria personalizzata'} · {category.active ? 'Attiva' : 'Disattivata'}</div></div><div className="flex items-center gap-2 shrink-0"><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => toggleDocumentCategory(category.key)}>{category.active ? 'Disattiva' : 'Attiva'}</Button>{!category.system && <Button size="icon" variant="ghost" className="text-rose-600" disabled={categoriesLoading} onClick={() => removeDocumentCategory(category.key)}><Trash2 className="w-4 h-4"/></Button>}</div></div>)}</div>
+          <DialogFooter><Button variant="outline" onClick={() => setIsCategoriesOpen(false)}>Chiudi</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* MODALE CARICAMENTO ED ANALISI AI CON TENDINA CATEGORIA E SPECCHIETTO ANAGRAFICA */}
       <Dialog open={isAiUploadOpen} onOpenChange={setIsAiUploadOpen}>
         <DialogContent className="sm:max-w-[620px] max-h-[90vh] overflow-y-auto">
@@ -748,12 +815,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                       <SelectValue placeholder="Seleziona Categoria Documento" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="foglio_privacy_firmato">Modulo Privacy AGESCI</SelectItem>
-                      <SelectItem value="partecipazione_ci">Autorizzazione Campo Invernale</SelectItem>
-                      <SelectItem value="scheda_medica_ci">Scheda Medica Campo Invernale</SelectItem>
-                      <SelectItem value="partecipazione_ce">Autorizzazione Campo Estivo</SelectItem>
-                      <SelectItem value="scheda_medica_ce">Scheda Medica Campo Estivo</SelectItem>
-                      <SelectItem value="ricevuta_censimento">Ricevuta Censimento</SelectItem>
+                      {categories.filter(category => category.active && category.key !== 'ricevuta_pagamento_ci' && category.key !== 'ricevuta_pagamento_ce').map(category => <SelectItem key={category.key} value={category.key}>{category.label}</SelectItem>)}
                       <SelectItem value="Certificato Medico">Certificato Medico / Altro Documento</SelectItem>
                     </SelectContent>
                   </Select>
