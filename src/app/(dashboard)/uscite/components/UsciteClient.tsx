@@ -400,9 +400,16 @@ export default function UsciteClient({
         setEventi(prev => prev.map(e => e.id === eventoId ? { ...e, metodo_pagamento: data.updatedEventoMetodo } : e))
       }
     } catch (e) {
+      const { data: latest, error: reloadError } = await supabase
+        .from('partecipazioni_eventi')
+        .select('*')
+        .eq('ragazzo_id', ragazzoId)
+        .eq('evento_id', eventoId)
+        .maybeSingle()
       setPartecipazioni(prev => {
         const filtered = prev.filter(p => !(p.ragazzo_id === ragazzoId && p.evento_id === eventoId))
-        return existing ? [...filtered, existing] : filtered
+        if (latest) return [...filtered, latest]
+        return !reloadError && !latest ? filtered : existing ? [...filtered, existing] : filtered
       })
       toast.error(e instanceof Error ? e.message : 'Errore durante il salvataggio della partecipazione')
     }
@@ -506,16 +513,35 @@ export default function UsciteClient({
         completedEventIds.push(eId)
       }
     } catch (e) {
-      setPartecipazioni(prev => {
-        const incompleteIds = new Set(eventiIds.filter(id => !completedEventIds.includes(id)))
-        const restored = prev.filter(p => !(incompleteIds.has(p.evento_id || '') && ragazziIds.includes(p.ragazzo_id || '')))
-        const originals = previousParticipazioni.filter(p => incompleteIds.has(p.evento_id || '') && ragazziIds.includes(p.ragazzo_id || ''))
-        return [...restored, ...originals]
-      })
-      setEventi(prev => prev.map(evento => {
-        if (completedEventIds.includes(evento.id)) return evento
-        return previousEventi.find(original => original.id === evento.id) || evento
-      }))
+      const { data: latestParts, error: reloadPartsError } = await supabase
+        .from('partecipazioni_eventi')
+        .select('*')
+        .in('evento_id', eventiIds)
+        .in('ragazzo_id', ragazziIds)
+      if (!reloadPartsError && latestParts) {
+        setPartecipazioni(prev => {
+          const restored = prev.filter(p => !(eventiIds.includes(p.evento_id || '') && ragazziIds.includes(p.ragazzo_id || '')))
+          return [...restored, ...latestParts]
+        })
+      } else {
+        setPartecipazioni(prev => {
+          const incompleteIds = new Set(eventiIds.filter(id => !completedEventIds.includes(id)))
+          const restored = prev.filter(p => !(incompleteIds.has(p.evento_id || '') && ragazziIds.includes(p.ragazzo_id || '')))
+          const originals = previousParticipazioni.filter(p => incompleteIds.has(p.evento_id || '') && ragazziIds.includes(p.ragazzo_id || ''))
+          return [...restored, ...originals]
+        })
+      }
+      if (metodoPagamento !== undefined) {
+        const { data: latestEvents, error: reloadEventsError } = await supabase
+          .from('eventi')
+          .select('*')
+          .in('id', eventiIds)
+        if (!reloadEventsError && latestEvents) {
+          setEventi(prev => [...prev.filter(evento => !eventiIds.includes(evento.id)), ...latestEvents])
+        } else {
+          setEventi(prev => prev.map(evento => previousEventi.find(original => original.id === evento.id) || evento))
+        }
+      }
       const partial = completedEventIds.length
         ? `${completedEventIds.length} evento/i salvato/i. `
         : ''
