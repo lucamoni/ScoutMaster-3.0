@@ -12,9 +12,8 @@ import { Save, Calculator, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
-import { loadAnnualDocuments, saveAnnualDocument } from '@/lib/annualDocuments'
+import { saveAnnualDocument } from '@/lib/annualDocuments'
 import type { ArchivedAnnualDocument } from '@/lib/annualDocumentsModel'
-import { documentFileUrl } from '@/lib/annualDocumentsModel'
 
 import { createClient } from '@/lib/supabase/client'
 import { CENSUS_INCOME_SETTING } from '@/lib/utils/censusAccounting'
@@ -125,7 +124,7 @@ export default function CensimentoClient({
     if (!ragazzo) return
     if (!current) {
       setPaymentTarget(ragazzo)
-      setPaymentAmount(String(ragazzo.importo_censimento ?? (Number(ragazzo.pattuglia) ? numStandard : numStandard)))
+      setPaymentAmount(String(ragazzo.importo_censimento ?? numStandard))
       setPaymentFile(null)
       setPaymentMethod('Bonifico')
       return
