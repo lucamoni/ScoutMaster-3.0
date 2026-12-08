@@ -6,9 +6,21 @@ DECLARE
   event_id uuid;
   participation_id uuid;
   movement_id uuid;
+  annual_year text := '2026-2027';
 BEGIN
   INSERT INTO public.ragazzi (nome, cognome, attivo)
   VALUES ('Audit', 'PaymentTest', false) RETURNING id INTO boy_id;
+
+  INSERT INTO public.ragazzi_anni (ragazzo_id, anno_scout, snapshot, attivo)
+  VALUES (boy_id, annual_year, jsonb_build_object('nome', 'Audit', 'cognome', 'PaymentTest', 'quota_censimento', false, 'importo_censimento', 45), true);
+  UPDATE public.ragazzi_anni
+  SET snapshot = jsonb_set(snapshot, '{quota_censimento}', 'true'::jsonb)
+  WHERE ragazzo_id = boy_id AND anno_scout = annual_year;
+  ASSERT EXISTS (
+    SELECT 1 FROM public.payment_audit_logs
+    WHERE source_table = 'ragazzi_anni' AND source_id = boy_id AND operation = 'UPDATE'
+      AND paid_before IS FALSE AND paid_after IS TRUE
+  ), 'Annual census payment transition was not logged';
 
   INSERT INTO public.eventi (nome_evento, tipo_evento, quota_standard, data_inizio, metodo_pagamento)
   VALUES ('Audit payment test', 'USCITA', 12, current_date, 'Contanti') RETURNING id INTO event_id;
