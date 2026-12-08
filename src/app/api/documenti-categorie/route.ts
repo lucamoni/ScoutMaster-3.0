@@ -17,7 +17,9 @@ const reply = (data: unknown, status = 200) => Response.json(data, { status, hea
 const fail = (error: unknown) => authorizationErrorResponse(error) || reply({ error: error instanceof Error ? error.message : 'Impossibile gestire le categorie' }, 400)
 
 function normalize(value: unknown) {
-  const saved = Array.isArray(value) ? value : []
+  let parsed = value
+  if (typeof value === 'string') { try { parsed = JSON.parse(value) } catch { parsed = [] } }
+  const saved = Array.isArray(parsed) ? parsed : []
   const custom = saved.filter((item: any) => item && typeof item.key === 'string' && typeof item.label === 'string' && !defaults.some(d => d.key === item.key) && /^[a-z0-9_]{3,60}$/.test(item.key) && item.label.trim().length > 0 && item.label.length <= 80)
     .map((item: any) => ({ key: item.key, label: item.label.trim(), system: false, active: item.active !== false }))
   const activeByKey = new Map(saved.filter((item: any) => item && typeof item.key === 'string').map((item: any) => [item.key, item.active !== false]))
@@ -44,8 +46,8 @@ export async function POST(request: Request) {
     if (readError) throw readError
     const db = createAdminClient()
     const result = existing
-      ? await db.from('impostazioni').update({ valore: categories }).eq('chiave', KEY)
-      : await db.from('impostazioni').insert({ chiave: KEY, valore: categories })
+      ? await db.from('impostazioni').update({ valore: JSON.stringify(categories) }).eq('chiave', KEY)
+      : await db.from('impostazioni').insert({ chiave: KEY, valore: JSON.stringify(categories) })
     if (result.error) throw result.error
     return reply({ categories })
   } catch (error) { return fail(error) }
