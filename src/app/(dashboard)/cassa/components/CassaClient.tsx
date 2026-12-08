@@ -13,7 +13,7 @@ import { createClient } from '@/lib/supabase/client'
 import { calculateAccountingBalances } from '@/lib/utils/accounting'
 import { toCanonicalMetodo } from '@/lib/utils/payment'
 import { isIncludedInAccounting } from '@/lib/utils/censusAccounting'
-import { ReceiptOcrResult, scanReceiptLocally, prepareReceiptOcr } from '@/lib/ocr/receipt'
+import { ReceiptOcrResult, scanReceiptLocally } from '@/lib/ocr/receipt'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -105,7 +105,6 @@ export default function CassaClient({
   const [isScannerOpen, setIsScannerOpen] = useState(false)
   useEffect(() => {
     if (isScannerOpen) { resetFunding(); setKeepScannedPhoto(true); setFormData(prev => ({...prev, momento_anno: 'ANNO', tipo_movimento: 'USCITA', ragazzo_id: undefined, ricevuta_presente: false})) }
-    if (isScannerOpen) void prepareReceiptOcr().catch(() => undefined)
     if (!isScannerOpen) { setScannerFile(null); setScannerPreviewBlob(null); setOcrData(null); setScannerError(null) }
   }, [isScannerOpen, resetFunding])
   const [scannerFile, setScannerFile] = useState<File | null>(null)
@@ -763,7 +762,7 @@ export default function CassaClient({
               <DialogTitle>Acquisisci Scontrino</DialogTitle>
               <DialogDescription>
                 Scatta o carica uno scontrino per compilare la spesa. Puoi conservare la foto come allegato.
-                <span className="block mt-1">Sul telefono una copia ridotta viene letta dai servizi OCR Groq o Google Gemini; la foto viene conservata solo se scegli di allegarla; per i rimborsi viene ridotta prima dell’archiviazione.</span>
+                <span className="block mt-1">Il riconoscimento viene eseguito sul dispositivo. La foto originale resta disponibile per l’allegato; se la lettura automatica non riesce puoi completare i dati manualmente.</span>
               </DialogDescription>
             </DialogHeader>
             <div className="py-4 space-y-4">
