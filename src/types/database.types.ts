@@ -1339,7 +1339,7 @@ export type Database = {
           p_census_date?: string
           p_census_method?: string
           p_changes: Json
-          p_id: string
+          p_id: string | null
           p_year: string
         }
         Returns: Json
