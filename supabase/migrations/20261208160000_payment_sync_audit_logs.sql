@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS public.payment_audit_logs (
   created_at timestamptz NOT NULL DEFAULT now(),
   transaction_id bigint NOT NULL DEFAULT txid_current(),
   actor_id uuid,
-  source_table text NOT NULL CHECK (source_table IN ('ragazzi', 'quote_mensili', 'partecipazioni_eventi', 'registro_spese', 'api_sync')),
+  source_table text NOT NULL CHECK (source_table IN ('ragazzi', 'ragazzi_anni', 'quote_mensili', 'partecipazioni_eventi', 'registro_spese', 'api_sync')),
   source_id uuid NOT NULL,
   operation text NOT NULL CHECK (operation IN ('INSERT', 'UPDATE', 'DELETE', 'SYNC')),
   ragazzo_id uuid,
@@ -60,9 +60,9 @@ DECLARE
   method_old text;
   method_new text;
 BEGIN
-  source_uuid := COALESCE(NULLIF(new_row ->> 'id', '')::uuid, NULLIF(old_row ->> 'id', '')::uuid);
+  source_uuid := COALESCE(NULLIF(new_row ->> 'id', '')::uuid, NULLIF(old_row ->> 'id', '')::uuid, NULLIF(new_row ->> 'ragazzo_id', '')::uuid, NULLIF(old_row ->> 'ragazzo_id', '')::uuid);
   boy_uuid := COALESCE(NULLIF(new_row ->> 'ragazzo_id', '')::uuid, NULLIF(old_row ->> 'ragazzo_id', '')::uuid);
-  IF TG_TABLE_NAME = 'ragazzi' THEN boy_uuid := source_uuid; END IF;
+  IF TG_TABLE_NAME IN ('ragazzi', 'ragazzi_anni') THEN boy_uuid := source_uuid; END IF;
   event_uuid := COALESCE(NULLIF(new_row ->> 'evento_id', '')::uuid, NULLIF(old_row ->> 'evento_id', '')::uuid);
   monthly_uuid := CASE WHEN TG_TABLE_NAME = 'quote_mensili'
     THEN source_uuid
@@ -91,6 +91,13 @@ BEGIN
     snapshot_after := new_row - 'created_at' - 'updated_at';
     amount_old := NULLIF(old_row ->> 'importo_mensile', '')::numeric;
     amount_new := NULLIF(new_row ->> 'importo_mensile', '')::numeric;
+  ELSIF TG_TABLE_NAME = 'ragazzi_anni' THEN
+    paid_old := NULLIF(old_row -> 'snapshot' ->> 'quota_censimento', '')::boolean;
+    paid_new := NULLIF(new_row -> 'snapshot' ->> 'quota_censimento', '')::boolean;
+    amount_old := NULLIF(old_row -> 'snapshot' ->> 'importo_censimento', '')::numeric;
+    amount_new := NULLIF(new_row -> 'snapshot' ->> 'importo_censimento', '')::numeric;
+    snapshot_before := jsonb_build_object('anno_scout', old_row -> 'anno_scout', 'quota_censimento', old_row -> 'snapshot' -> 'quota_censimento', 'importo_censimento', old_row -> 'snapshot' -> 'importo_censimento');
+    snapshot_after := jsonb_build_object('anno_scout', new_row -> 'anno_scout', 'quota_censimento', new_row -> 'snapshot' -> 'quota_censimento', 'importo_censimento', new_row -> 'snapshot' -> 'importo_censimento');
   ELSIF TG_TABLE_NAME = 'ragazzi' THEN
     paid_old := NULLIF(old_row ->> 'quota_censimento', '')::boolean;
     paid_new := NULLIF(new_row ->> 'quota_censimento', '')::boolean;
@@ -125,6 +132,10 @@ $function$;
 
 DROP TRIGGER IF EXISTS payment_audit_ragazzi ON public.ragazzi;
 CREATE TRIGGER payment_audit_ragazzi AFTER INSERT OR UPDATE OR DELETE ON public.ragazzi
+FOR EACH ROW EXECUTE FUNCTION private.capture_payment_audit();
+
+DROP TRIGGER IF EXISTS payment_audit_ragazzi_anni ON public.ragazzi_anni;
+CREATE TRIGGER payment_audit_ragazzi_anni AFTER INSERT OR UPDATE OR DELETE ON public.ragazzi_anni
 FOR EACH ROW EXECUTE FUNCTION private.capture_payment_audit();
 
 DROP TRIGGER IF EXISTS payment_audit_quote_mensili ON public.quote_mensili;
