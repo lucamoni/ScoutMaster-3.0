@@ -86,6 +86,9 @@ BEGIN
     INTO event_uuid, boy_uuid
     FROM public.partecipazioni_eventi AS p
     WHERE p.id = COALESCE(NULLIF(new_row ->> 'partecipazione_evento_id', '')::uuid, NULLIF(old_row ->> 'partecipazione_evento_id', '')::uuid);
+    IF NOT FOUND THEN
+      boy_uuid := COALESCE(NULLIF(new_row ->> 'ragazzo_id', '')::uuid, NULLIF(old_row ->> 'ragazzo_id', '')::uuid);
+    END IF;
   END IF;
 
   IF TG_TABLE_NAME = 'partecipazioni_eventi' THEN
