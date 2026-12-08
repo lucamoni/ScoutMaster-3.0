@@ -37,7 +37,12 @@ export function groupAnnualDocuments(records: AnnualDocumentRecord[], year: stri
     const data = object(record.dati)
     if (!data) { if (record.anno_scout === 'legacy') result.legacyUnrecognized++; continue }
     const legacy = record.anno_scout === 'legacy'
-    const item = { ...data, anno_scout: legacy ? null : record.anno_scout }
+    // Compatibilità con l'archivio precedente: le ricevute censimento erano salvate come quota_censimento.
+    // Normalizziamo solo il metadato in lettura, senza spostare o riscrivere il file originale.
+    const normalizedData = record.kind === 'file' && data.tipo_documento === 'quota_censimento'
+      ? { ...data, tipo_documento: 'ricevuta_censimento' }
+      : data
+    const item = { ...normalizedData, anno_scout: legacy ? null : record.anno_scout }
     if (record.kind === 'custom') {
       const target = legacy ? result.legacyCustomDocs : result.customDocs
       target.push({ ...item, doc_id: record.id } as CustomAnnualDocument)
