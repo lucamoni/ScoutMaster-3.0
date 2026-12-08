@@ -1,7 +1,6 @@
 BEGIN;
 
 CREATE SCHEMA IF NOT EXISTS private;
-REVOKE ALL ON SCHEMA private FROM PUBLIC, anon, authenticated;
 GRANT USAGE ON SCHEMA private TO service_role;
 
 CREATE TABLE IF NOT EXISTS private.payment_operation_audit (
@@ -33,7 +32,7 @@ CREATE OR REPLACE FUNCTION private.capture_payment_audit()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, public, auth, private
+SET search_path = ''
 AS $function$
 DECLARE
   v_entity_id uuid;
