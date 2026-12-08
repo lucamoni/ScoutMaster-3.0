@@ -52,8 +52,9 @@ export async function POST(request: Request) {
       ? toCanonicalMetodo(evento.metodo_pagamento, 'Contanti')
       : toCanonicalMetodo(metodoPagamento, 'Contanti')
 
+    const eventDate = evento.data_inizio ? new Date(`${evento.data_inizio}T12:00:00Z`) : new Date()
     const [{ data: ragazziList }, { data: existingParts, error: partsError }] = await Promise.all([
-      getAnnualBoys(getCurrentAnnoScout(new Date(`${evento.data_inizio}T12:00:00Z`)), true)
+      getAnnualBoys(getCurrentAnnoScout(eventDate), true)
         .then(data => ({ data: data.filter(boy => ragazziIds.includes(boy.id)) })),
       supabase.from('partecipazioni_eventi').select('*').eq('evento_id', eventoId).in('ragazzo_id', ragazziIds)
     ])
