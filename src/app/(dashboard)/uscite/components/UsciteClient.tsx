@@ -346,7 +346,7 @@ export default function UsciteClient({
     if (field === 'riscosso' && value === true && evento && ['CI', 'CE'].includes((evento.tipo_evento || '').toUpperCase()) && !hasEventReceipt(ragazzoId, evento)) {
       const boy = ragazzi.find(item => item.id === ragazzoId)
       if (!boy) return
-      setReceiptTarget({ boy, event: evento, amount: String(existing?.quota_dovuta ?? evento.quota_standard ?? 0), method: toCanonicalMetodo(existing?.metodo_pagamento || evento.metodo_pagamento) })
+      setReceiptTarget({ boy, event: evento, amount: String(existing?.quota_dovuta ?? evento.quota_standard ?? 0), method: toCanonicalMetodo(existing?.metodo_pagamento || evento.metodo_pagamento) === 'Contanti' ? 'Contanti' : 'Bonifico' })
       setReceiptFile(null)
       return
     }
