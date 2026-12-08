@@ -25,6 +25,10 @@ CREATE TABLE IF NOT EXISTS public.payment_audit_logs (
   error_message text
 );
 
+CREATE INDEX IF NOT EXISTS payment_audit_logs_created_at_idx ON public.payment_audit_logs (created_at DESC);
+CREATE INDEX IF NOT EXISTS payment_audit_logs_ragazzo_created_at_idx ON public.payment_audit_logs (ragazzo_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS payment_audit_logs_evento_created_at_idx ON public.payment_audit_logs (evento_id, created_at DESC);
+
 ALTER TABLE public.payment_audit_logs ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.payment_audit_logs FROM anon, authenticated;
 GRANT SELECT, INSERT ON TABLE public.payment_audit_logs TO service_role;
@@ -67,7 +71,7 @@ BEGIN
     ELSE COALESCE(NULLIF(new_row ->> 'partecipazione_evento_id', '')::uuid, NULLIF(old_row ->> 'partecipazione_evento_id', '')::uuid) END;
 
   IF TG_TABLE_NAME = 'registro_spese' AND movement_uuid IS NOT NULL THEN
-    SELECT COALESCE(event_uuid, p.evento_id), COALESCE(boy_uuid, p.ragazzo_id)
+    SELECT p.evento_id, p.ragazzo_id
     INTO event_uuid, boy_uuid
     FROM public.partecipazioni_eventi AS p
     WHERE p.id = COALESCE(NULLIF(new_row ->> 'partecipazione_evento_id', '')::uuid, NULLIF(old_row ->> 'partecipazione_evento_id', '')::uuid);
