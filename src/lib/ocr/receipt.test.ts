@@ -7,7 +7,7 @@ describe('receiptOcrDimensions', () => {
   })
 
   it('does not upscale small receipt images', () => {
-    expect(receiptOcrDimensions(1170, 2532)).toEqual({ width: 738, height: 1600 })
+    expect(receiptOcrDimensions(1170, 2532)).toEqual({ width: 739, height: 1600 })
     expect(receiptOcrDimensions(800, 600)).toEqual({ width: 800, height: 600 })
   })
 
