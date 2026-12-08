@@ -81,7 +81,7 @@ BEGIN
   movement_uuid := CASE WHEN TG_TABLE_NAME = 'registro_spese' THEN source_uuid
     ELSE COALESCE(NULLIF(new_row ->> 'partecipazione_evento_id', '')::uuid, NULLIF(old_row ->> 'partecipazione_evento_id', '')::uuid) END;
 
-  IF TG_TABLE_NAME = 'registro_spese' AND movement_uuid IS NOT NULL THEN
+  IF TG_TABLE_NAME = 'registro_spese' AND COALESCE(NULLIF(new_row ->> 'partecipazione_evento_id', '')::uuid, NULLIF(old_row ->> 'partecipazione_evento_id', '')::uuid) IS NOT NULL THEN
     SELECT p.evento_id, p.ragazzo_id
     INTO event_uuid, boy_uuid
     FROM public.partecipazioni_eventi AS p
@@ -122,8 +122,8 @@ BEGIN
     amount_new := NULLIF(new_row ->> 'importo', '')::numeric;
     method_old := old_row ->> 'metodo';
     method_new := new_row ->> 'metodo';
-    snapshot_before := jsonb_build_object('importo', old_row -> 'importo', 'metodo', old_row -> 'metodo', 'voce_spesa', old_row -> 'voce_spesa', 'tipo_movimento', old_row -> 'tipo_movimento', 'data', old_row -> 'data', 'quota_mensile_id', old_row -> 'quota_mensile_id', 'riferimento_quota', old_row -> 'riferimento_quota', 'partecipazione_evento_id', old_row -> 'partecipazione_evento_id');
-    snapshot_after := jsonb_build_object('importo', new_row -> 'importo', 'metodo', new_row -> 'metodo', 'voce_spesa', new_row -> 'voce_spesa', 'tipo_movimento', new_row -> 'tipo_movimento', 'data', new_row -> 'data', 'quota_mensile_id', new_row -> 'quota_mensile_id', 'riferimento_quota', new_row -> 'riferimento_quota', 'partecipazione_evento_id', new_row -> 'partecipazione_evento_id');
+    snapshot_before := jsonb_build_object('importo', old_row -> 'importo', 'metodo', old_row -> 'metodo', 'voce_spesa', old_row -> 'voce_spesa', 'tipo_movimento', old_row -> 'tipo_movimento', 'data', old_row -> 'data', 'quota_mensile_id', old_row -> 'quota_mensile_id', 'riferimento_quota', old_row -> 'riferimento_quota', 'partecipazione_evento_id', old_row -> 'partecipazione_evento_id', 'riferimento_censimento_anno', old_row -> 'riferimento_censimento_anno', 'momento_anno', old_row -> 'momento_anno');
+    snapshot_after := jsonb_build_object('importo', new_row -> 'importo', 'metodo', new_row -> 'metodo', 'voce_spesa', new_row -> 'voce_spesa', 'tipo_movimento', new_row -> 'tipo_movimento', 'data', new_row -> 'data', 'quota_mensile_id', new_row -> 'quota_mensile_id', 'riferimento_quota', new_row -> 'riferimento_quota', 'partecipazione_evento_id', new_row -> 'partecipazione_evento_id', 'riferimento_censimento_anno', new_row -> 'riferimento_censimento_anno', 'momento_anno', new_row -> 'momento_anno');
   END IF;
 
   INSERT INTO public.payment_audit_logs (
