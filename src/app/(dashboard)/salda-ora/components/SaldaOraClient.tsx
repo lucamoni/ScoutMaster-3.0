@@ -145,9 +145,10 @@ export default function SaldaOraClient({
     })
 
     const result = await response.json()
-    if (!response.ok) {
+    if (!response.ok || !result.success) {
       throw new Error(result.error || 'Impossibile aggiornare il pagamento evento')
     }
+    if (result.warning) toast.warning(result.warning)
 
     const updated = result.updatedPartecipazioni?.[0] as Partecipazione | undefined
     if (updated) {
@@ -212,76 +213,77 @@ export default function SaldaOraClient({
     if (error) throw error
   }
 
-  // Azione 1: Salda Tutto per un singolo ragazzo in 1-Click
+  // Salda ogni componente separatamente: un errore su una quota non blocca
+  // il tentativo sulle altre pendenze e il riepilogo distingue i successi dai fallimenti.
   const handleSaldaTutto = async (ragazzo: Ragazzo) => {
     setLoadingBoyId(ragazzo.id)
     const debtInfo = computeBoyDebt(ragazzo)
     toast.loading(`Salvataggio in corso per ${ragazzo.nome}...`, { id: `salda-${ragazzo.id}` })
+    const failures: string[] = []
+    let savedCount = 0
 
     try {
       const normYear = normalizeAnnoScout(currentYear)
 
-      // A. Salda Censimento e registra l'entrata in prima nota.
       if (debtInfo.censimentoDue) {
-        const { error: censusError } = await annualBoyUpdate(ragazzo.id, { quota_censimento: true } as Database['public']['Tables']['ragazzi']['Update'], currentYear)
-
-        if (censusError) {
-          throw censusError
-        }
-
-        setRagazzi(prev => prev.map(r => r.id === ragazzo.id ? { ...r, quota_censimento: true } : r))
-      }
-
-      // B. Salda Quote Mensili
-      if (debtInfo.unpaidMonths.length > 0) {
-        const updatePayload: Record<string, boolean> = {}
-        debtInfo.unpaidMonths.forEach(m => { updatePayload[m] = true })
-
-        const { data: savedQuote, error: quoteError } = await supabase
-          .from('quote_mensili')
-          .upsert(
-            { ragazzo_id: ragazzo.id, anno_scout: normYear, ...updatePayload },
-            { onConflict: 'ragazzo_id,anno_scout' }
-          )
-          .select('*')
-          .single()
-
-        if (quoteError || !savedQuote) throw quoteError || new Error('Quota mensile non salvata')
-
         try {
-          for (const month of debtInfo.unpaidMonths) {
-            await syncQuotaMovement(ragazzo, savedQuote.id, month, true)
-          }
-        } catch (movementError) {
-          const rollbackPayload = Object.fromEntries(
-            debtInfo.unpaidMonths.map(month => [month, false])
-          ) as Database['public']['Tables']['quote_mensili']['Update']
-          await supabase.from('quote_mensili').update(rollbackPayload).eq('id', savedQuote.id)
-          await supabase
-            .from('registro_spese')
-            .delete()
-            .eq('quota_mensile_id', savedQuote.id)
-            .in('riferimento_quota', debtInfo.unpaidMonths)
-          throw movementError
+          const { error } = await annualBoyUpdate(
+            ragazzo.id,
+            { quota_censimento: true } as Database['public']['Tables']['ragazzi']['Update'],
+            currentYear
+          )
+          if (error) throw new Error(error.message)
+          setRagazzi(prev => prev.map(r => r.id === ragazzo.id ? { ...r, quota_censimento: true } : r))
+          savedCount += 1
+        } catch (error) {
+          failures.push(`Censimento: ${error instanceof Error ? error.message : 'salvataggio non riuscito'}`)
         }
-
-        setQuote(prev => [
-          ...prev.filter(q => !(q.ragazzo_id === ragazzo.id && normalizeAnnoScout(q.anno_scout) === normYear)),
-          savedQuote,
-        ])
       }
 
-      // C. Salda Eventi e crea i relativi movimenti di cassa
+      if (debtInfo.unpaidMonths.length > 0) {
+        try {
+          const updatePayload: Record<string, boolean> = {}
+          debtInfo.unpaidMonths.forEach(month => { updatePayload[month] = true })
+          const { data: savedQuote, error } = await supabase
+            .from('quote_mensili')
+            .upsert(
+              { ragazzo_id: ragazzo.id, anno_scout: normYear, ...updatePayload },
+              { onConflict: 'ragazzo_id,anno_scout' }
+            )
+            .select('*')
+            .single()
+
+          if (error || !savedQuote) throw error || new Error('Quota mensile non salvata')
+          // Il trigger sync_monthly_payment_ledger crea i movimenti nella stessa
+          // transazione dell'upsert: non serve una seconda scrittura manuale in Cassa.
+          setQuote(prev => [
+            ...prev.filter(q => !(q.ragazzo_id === ragazzo.id && normalizeAnnoScout(q.anno_scout) === normYear)),
+            savedQuote,
+          ])
+          savedCount += debtInfo.unpaidMonths.length
+        } catch (error) {
+          failures.push(`Quote mensili: ${error instanceof Error ? error.message : 'salvataggio non riuscito'}`)
+        }
+      }
+
       for (const evento of debtInfo.unpaidEventDetails) {
-        if (evento.eventoId) {
+        if (!evento.eventoId) continue
+        try {
           await syncEventoPagamento(ragazzo.id, evento.eventoId, true)
+          savedCount += 1
+        } catch (error) {
+          failures.push(`Evento ${evento.eventoId}: ${error instanceof Error ? error.message : 'salvataggio non riuscito'}`)
         }
       }
 
       router.refresh()
-      toast.success(`Tutte le pendenze di ${ragazzo.nome} ${ragazzo.cognome} sono state saldate!`, { id: `salda-${ragazzo.id}` })
-    } catch (err: any) {
-      toast.error(`Errore nel saldare: ${err.message}`, { id: `salda-${ragazzo.id}` })
+      if (failures.length > 0) {
+        toast.error(`${savedCount} pendenze salvate. Da verificare: ${failures.join(' · ')}`, { id: `salda-${ragazzo.id}` })
+      } else {
+        toast.success(`Tutte le pendenze di ${ragazzo.nome} ${ragazzo.cognome} sono state saldate!`, { id: `salda-${ragazzo.id}` })
+      }
+    } catch (error) {
+      toast.error(`Errore imprevisto: ${error instanceof Error ? error.message : 'salvataggio non riuscito'}`, { id: `salda-${ragazzo.id}` })
     } finally {
       setLoadingBoyId(null)
     }
@@ -301,68 +303,81 @@ export default function SaldaOraClient({
     })
   }
 
-  // Salvataggio Selettivo dal Modal Gestisci Pagamenti
+  // Salvataggio selettivo: prova tutte le voci e riporta esattamente quelle fallite.
   const handleSaveModalSelections = async () => {
     if (!selectedBoyForModal) return
     const r = selectedBoyForModal
     setLoadingBoyId(r.id)
     toast.loading(`Aggiornamento pagamenti di ${r.nome}...`, { id: `save-modal-${r.id}` })
+    const failures: string[] = []
+    let savedCount = 0
 
     try {
       const normYear = normalizeAnnoScout(currentYear)
 
-      // Censimento: mantiene sincronizzati stato e prima nota.
       const censusPaid = !modalSelections.censimento
-      const { error: censusError } = await annualBoyUpdate(r.id, { quota_censimento: censusPaid } as Database['public']['Tables']['ragazzi']['Update'], currentYear, { method: modalSelections.metodo })
-
-      if (censusError) {
-        throw censusError
+      try {
+        const { error } = await annualBoyUpdate(
+          r.id,
+          { quota_censimento: censusPaid } as Database['public']['Tables']['ragazzi']['Update'],
+          currentYear,
+          { method: modalSelections.metodo }
+        )
+        if (error) throw new Error(error.message)
+        setRagazzi(prev => prev.map(item => item.id === r.id ? { ...item, quota_censimento: censusPaid } : item))
+        savedCount += 1
+      } catch (error) {
+        failures.push(`Censimento: ${error instanceof Error ? error.message : 'salvataggio non riuscito'}`)
       }
 
-      setRagazzi(prev => prev.map(item => item.id === r.id ? { ...item, quota_censimento: censusPaid } : item))
-
-      // Quote Mensili
       const monthUpdatePayload: Record<string, boolean> = {}
-      activeMonths.forEach(m => {
-        monthUpdatePayload[m] = !modalSelections.months.includes(m)
+      activeMonths.forEach(month => {
+        monthUpdatePayload[month] = !modalSelections.months.includes(month)
       })
-
-      const { data: savedQuote, error: quoteError } = await supabase
-        .from('quote_mensili')
-        .upsert(
-          { ragazzo_id: r.id, anno_scout: normYear, ...monthUpdatePayload },
-          { onConflict: 'ragazzo_id,anno_scout' }
-        )
-        .select('*')
-        .single()
-
-      if (quoteError || !savedQuote) throw quoteError || new Error('Quota mensile non salvata')
-
       const previousQuote = quote.find(item =>
         item.ragazzo_id === r.id && normalizeAnnoScout(item.anno_scout) === normYear
       )
+
       try {
-        for (const month of activeMonths) {
-          await syncQuotaMovement(r, savedQuote.id, month, !modalSelections.months.includes(month), modalSelections.metodo)
+        const { data: savedQuote, error } = await supabase
+          .from('quote_mensili')
+          .upsert(
+            { ragazzo_id: r.id, anno_scout: normYear, ...monthUpdatePayload },
+            { onConflict: 'ragazzo_id,anno_scout' }
+          )
+          .select('*')
+          .single()
+        if (error || !savedQuote) throw error || new Error('Quota mensile non salvata')
+
+        try {
+          for (const month of activeMonths) {
+            await syncQuotaMovement(r, savedQuote.id, month, !modalSelections.months.includes(month), modalSelections.metodo)
+          }
+        } catch (movementError) {
+          const rollbackPayload = Object.fromEntries(
+            activeMonths.map(month => [month, previousQuote?.[month] === true])
+          ) as Database['public']['Tables']['quote_mensili']['Update']
+          const { error: rollbackError } = await supabase.from('quote_mensili').update(rollbackPayload).eq('id', savedQuote.id)
+          if (rollbackError) console.error('[PAYMENT SYNC] Rollback quote mensili non riuscito', rollbackError)
+          for (const month of activeMonths) {
+            try {
+              await syncQuotaMovement(r, savedQuote.id, month, previousQuote?.[month] === true)
+            } catch (restoreError) {
+              console.error('[PAYMENT SYNC] Ripristino movimento quota non riuscito', { month, restoreError })
+            }
+          }
+          throw movementError
         }
-      } catch (movementError) {
-        const rollbackPayload = Object.fromEntries(
-          activeMonths.map(month => [month, previousQuote?.[month] === true])
-        ) as Database['public']['Tables']['quote_mensili']['Update']
-        await supabase.from('quote_mensili').update(rollbackPayload).eq('id', savedQuote.id)
-        for (const month of activeMonths) {
-          await syncQuotaMovement(r, savedQuote.id, month, previousQuote?.[month] === true)
-        }
-        throw movementError
+
+        setQuote(prev => [
+          ...prev.filter(q => !(q.ragazzo_id === r.id && normalizeAnnoScout(q.anno_scout) === normYear)),
+          savedQuote,
+        ])
+        savedCount += activeMonths.length
+      } catch (error) {
+        failures.push(`Quote mensili: ${error instanceof Error ? error.message : 'salvataggio non riuscito'}`)
       }
 
-      setQuote(prev => [
-        ...prev.filter(q => !(q.ragazzo_id === r.id && normalizeAnnoScout(q.anno_scout) === normYear)),
-        savedQuote,
-      ])
-
-      // Aggiorna soltanto eventi ai quali il ragazzo è già iscritto. Scorrere
-      // tutti gli eventi creerebbe partecipazioni involontarie tramite l'upsert.
       const scoutParticipations = partecipazioni.filter(part =>
         part.ragazzo_id === r.id && Boolean(part.evento_id)
       )
@@ -370,14 +385,24 @@ export default function SaldaOraClient({
         const eventoId = participation.evento_id
         if (!eventoId) continue
         const isPaid = !modalSelections.eventi.includes(eventoId)
-        await syncEventoPagamento(r.id, eventoId, isPaid, modalSelections.metodo)
+        try {
+          await syncEventoPagamento(r.id, eventoId, isPaid, modalSelections.metodo)
+          savedCount += 1
+        } catch (error) {
+          failures.push(`Evento ${eventoId}: ${error instanceof Error ? error.message : 'salvataggio non riuscito'}`)
+        }
       }
 
       router.refresh()
-      toast.success(`Pagamenti aggiornati per ${r.nome}!`, { id: `save-modal-${r.id}` })
-      setSelectedBoyForModal(null)
-    } catch (err: any) {
-      toast.error(`Errore: ${err.message}`, { id: `save-modal-${r.id}` })
+      if (failures.length > 0) {
+        toast.error(`${savedCount} voci aggiornate. Da verificare: ${failures.join(' · ')}`, { id: `save-modal-${r.id}` })
+      } else {
+        toast.success(`Pagamenti aggiornati per ${r.nome}!`, { id: `save-modal-${r.id}` })
+        setSelectedBoyForModal(null)
+      }
+    } catch (error) {
+      toast.error(`Errore imprevisto: ${error instanceof Error ? error.message : 'salvataggio non riuscito'}`, { id: `save-modal-${r.id}` })
+      router.refresh()
     } finally {
       setLoadingBoyId(null)
     }
