@@ -43,7 +43,13 @@ export function groupAnnualDocuments(records: AnnualDocumentRecord[], year: stri
       target.push({ ...item, doc_id: record.id } as CustomAnnualDocument)
     } else {
       const target = legacy ? result.legacyFiles : result.archivedFiles
-      target.push({ ...item, id: record.id, file_url: documentFileUrl(record.anno_scout, record.id) } as ArchivedAnnualDocument)
+      // Before the linked-receipts workflow, census receipt uploads were stored under
+      // `quota_censimento`. Treat that historical category as a receipt at read time
+      // so existing files remain visible to Censimento and Privacy without rewriting DB rows.
+      const normalizedItem = item.tipo_documento === 'quota_censimento'
+        ? { ...item, tipo_documento: 'ricevuta_censimento' }
+        : item
+      target.push({ ...normalizedItem, id: record.id, file_url: documentFileUrl(record.anno_scout, record.id) } as ArchivedAnnualDocument)
     }
   }
   return result
