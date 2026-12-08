@@ -6,9 +6,9 @@ CREATE TABLE IF NOT EXISTS public.payment_audit_logs (
   created_at timestamptz NOT NULL DEFAULT now(),
   transaction_id bigint NOT NULL DEFAULT txid_current(),
   actor_id uuid,
-  source_table text NOT NULL CHECK (source_table IN ('ragazzi', 'quote_mensili', 'partecipazioni_eventi', 'registro_spese')),
+  source_table text NOT NULL CHECK (source_table IN ('ragazzi', 'quote_mensili', 'partecipazioni_eventi', 'registro_spese', 'api_sync')),
   source_id uuid NOT NULL,
-  operation text NOT NULL CHECK (operation IN ('INSERT', 'UPDATE', 'DELETE')),
+  operation text NOT NULL CHECK (operation IN ('INSERT', 'UPDATE', 'DELETE', 'SYNC')),
   ragazzo_id uuid,
   evento_id uuid,
   quota_mensile_id uuid,
@@ -20,7 +20,9 @@ CREATE TABLE IF NOT EXISTS public.payment_audit_logs (
   method_before text,
   method_after text,
   before_data jsonb NOT NULL DEFAULT '{}'::jsonb,
-  after_data jsonb NOT NULL DEFAULT '{}'::jsonb
+  after_data jsonb NOT NULL DEFAULT '{}'::jsonb,
+  outcome text NOT NULL DEFAULT 'SUCCESS' CHECK (outcome IN ('SUCCESS', 'FAILED')),
+  error_message text
 );
 
 ALTER TABLE public.payment_audit_logs ENABLE ROW LEVEL SECURITY;
