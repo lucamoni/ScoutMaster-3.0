@@ -493,8 +493,12 @@ export default function CassaClient({
     setScannerError(null)
     toast.info('Analisi scontrino in corso...', { id: 'ocr-scontrino' })
     try {
-      setScannerPreviewBlob(fileToAnalyze)
-      const data: ReceiptOcrResult = await scanReceiptLocally(fileToAnalyze, categorie.map(c => c.nome))
+      setScannerPreviewBlob(null)
+      const data: ReceiptOcrResult = await scanReceiptLocally(
+        fileToAnalyze,
+        categorie.map(c => c.nome),
+        preview => setScannerPreviewBlob(preview),
+      )
       
       setOcrData(data)
       
