@@ -1,0 +1,6 @@
+-- Historical migration marker for the already-applied remote version 20261208153456.
+-- The complete payment_audit_logs table, indexes, permissions, capture function,
+-- and triggers are reproducibly created by the following migration:
+-- 20261208162216_payment_audit_trail.sql.
+-- This marker intentionally performs no DDL: the subsequent idempotent migration
+-- is the canonical source of the complete schema for fresh environments as well.
