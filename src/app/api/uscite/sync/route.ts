@@ -7,9 +7,38 @@ import { toCanonicalMetodo } from '@/lib/utils/payment'
 
 export async function POST(request: Request) {
   let rollbackPaymentChanges: (() => Promise<void>) | null = null
-  let operationContext: { eventoId?: string; ragazziCount?: number } = {}
+  let auditClient: ReturnType<typeof createAdminClient> | null = null
+  let operationContext: {
+    actorId?: string
+    eventoId?: string
+    ragazziIds?: string[]
+    beforeState?: Record<string, unknown>
+    afterState?: Record<string, unknown>
+  } = {}
+  const writeOperationAudit = async (outcome: 'SUCCESS' | 'FAILED', errorMessage?: string) => {
+    if (!auditClient || !operationContext.actorId) return
+    const { error } = await (auditClient as any).from('payment_operation_audit').insert({
+      actor_id: operationContext.actorId,
+      operation: 'SYNC',
+      entity: 'uscite_sync_api',
+      entity_id: operationContext.eventoId || null,
+      evento_id: operationContext.eventoId || null,
+      ragazzo_id: operationContext.ragazziIds?.length === 1 ? operationContext.ragazziIds[0] : null,
+      outcome,
+      error_message: errorMessage || null,
+      before_state: operationContext.beforeState || null,
+      after_state: operationContext.afterState || null
+    })
+    if (error) {
+      console.error('[PAYMENT_AUDIT_WRITE_FAILED]', JSON.stringify({
+        eventoId: operationContext.eventoId,
+        outcome,
+        error: error.message
+      }))
+    }
+  }
   try {
-    await requireRole(['admin', 'capo', 'tesoriere'])
+    const { user } = await requireRole(['admin', 'capo', 'tesoriere'])
     const body = await request.json()
     const { 
       ragazziIds, 
@@ -28,7 +57,7 @@ export async function POST(request: Request) {
       quotaDovuta?: number | null
       aggiornaMetodoEvento?: boolean
     }
-    operationContext = { eventoId, ragazziCount: Array.isArray(ragazziIds) ? ragazziIds.length : 0 }
+    operationContext = { actorId: user.id, eventoId, ragazziIds: Array.isArray(ragazziIds) ? ragazziIds : [] }
 
     if (!eventoId || !ragazziIds || !Array.isArray(ragazziIds) || ragazziIds.length === 0) {
       return NextResponse.json({ error: 'Dati mancanti (eventoId o ragazziIds)' }, { status: 400 })
@@ -45,6 +74,7 @@ export async function POST(request: Request) {
     }
 
     const supabase = createAdminClient()
+    auditClient = supabase
 
     // 1. Recupera l'evento target
     const { data: evento, error: eventoError } = await supabase
@@ -79,6 +109,18 @@ export async function POST(request: Request) {
     }
     const ragazziMap = new Map(ragazziList.map(r => [r.id, r]))
     const existingPartsMap = new Map(existingParts.map(p => [p.ragazzo_id, p]))
+    operationContext.beforeState = {
+      participations: ragazziIds.map(ragazzoId => {
+        const part = existingPartsMap.get(ragazzoId)
+        return part ? {
+          ragazzo_id: ragazzoId,
+          stato_presenza: part.stato_presenza,
+          riscosso: part.riscosso,
+          metodo_pagamento: part.metodo_pagamento,
+          quota_dovuta: part.quota_dovuta
+        } : { ragazzo_id: ragazzoId, exists: false }
+      })
+    }
 
     // 4. Prepara payload batch per partecipazioni_eventi
     const partPayloads = ragazziIds.map(rId => {
@@ -103,6 +145,15 @@ export async function POST(request: Request) {
         quota_dovuta: newQuota
       }
     })
+    operationContext.afterState = {
+      participations: partPayloads.map(part => ({
+        ragazzo_id: part.ragazzo_id,
+        stato_presenza: part.stato_presenza,
+        riscosso: part.riscosso,
+        metodo_pagamento: part.metodo_pagamento,
+        quota_dovuta: part.quota_dovuta
+      }))
+    }
 
     // Upsert batch partecipazioni
     const { data: initialSavedPartecipazioni, error: partErr } = await supabase
@@ -211,6 +262,7 @@ export async function POST(request: Request) {
       if (methodError) throw methodError
     }
 
+    await writeOperationAudit('SUCCESS')
     return NextResponse.json({
       success: true,
       updatedPartecipazioni: finalParts,
@@ -231,6 +283,7 @@ export async function POST(request: Request) {
         rollbackError = rollbackFailure instanceof Error ? rollbackFailure.message : 'Ripristino non riuscito'
       }
     }
+    await writeOperationAudit('FAILED', rollbackError ? `${err.message}. ${rollbackError}` : err.message)
     console.error('[PAYMENT_SYNC_FAILED]', JSON.stringify({
       ...operationContext,
       error: err.message,
