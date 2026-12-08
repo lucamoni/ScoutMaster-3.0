@@ -286,7 +286,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
 
     // Imposta la spunta per la categoria scelta dall'utente nella tendina
     const privacyField = selectedCategory as PrivacyField
-    if (['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce', 'quota_censimento', 'ricevuta_censimento'].includes(privacyField)) {
+    if (['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce', 'ricevuta_censimento'].includes(privacyField)) {
       updatePayload[privacyField] = true
     }
 
@@ -395,15 +395,14 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       case 'scheda_medica_ci': return 'Scheda Medica Campo Invernale'
       case 'partecipazione_ce': return 'Autorizzazione Campo Estivo'
       case 'scheda_medica_ce': return 'Scheda Medica Campo Estivo'
-      case 'quota_censimento': return 'Quota Censimento'
       case 'ricevuta_censimento': return 'Ricevuta Censimento'
       default: return 'Certificato Medico / Altro Documento'
     }
   }
 
   const renderCell = (r: Ragazzo, field: PrivacyField) => {
-    const value = r[field] as boolean | null
-    const hasFile = field === 'quota_censimento' ? hasArchivedFile(r.id, 'ricevuta_censimento') : hasArchivedFile(r.id, field)
+    const value = field === 'ricevuta_censimento' ? hasArchivedFile(r.id, 'ricevuta_censimento') : r[field] as boolean | null
+    const hasFile = hasArchivedFile(r.id, field)
 
     return (
       <button 
@@ -456,7 +455,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const privacyFirmati = ragazzi.filter(r => r.foglio_privacy_firmato).length
   const schedeMedicheCI = ragazzi.filter(r => r.scheda_medica_ci).length
   const schedeMedicheCE = ragazzi.filter(r => r.scheda_medica_ce).length
-  const ricevuteCensimento = ragazzi.filter(r => r.ricevuta_censimento).length
+  const ricevuteCensimento = new Set(archivedFiles.filter(file => file.tipo_documento === 'ricevuta_censimento').map(file => file.ragazzo_id)).size
 
   const getWhatsAppReminder = (r: Ragazzo) => {
     const telefono = r.genitore_1_telefono || r.genitore_2_telefono || r.telefono_ragazzo
@@ -588,8 +587,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                 <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Medica CI</th>
                 <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Part. CE</th>
                 <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Medica CE</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Quota Cens.</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta Cens.</th>
+                                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta Cens.</th>
                 <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta CI</th>
                 <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta CE</th>
                 <th className="px-3 py-3 border-r border-slate-200/80">Documenti Specifici / Caricamento AI Singolo</th>
@@ -613,7 +611,6 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                     <td className="p-0">{renderCell(r, 'scheda_medica_ci')}</td>
                     <td className="p-0">{renderCell(r, 'partecipazione_ce')}</td>
                     <td className="p-0">{renderCell(r, 'scheda_medica_ce')}</td>
-                    <td className="p-0">{renderCell(r, 'quota_censimento')}</td>
                     <td className="p-0">{renderCell(r, 'ricevuta_censimento')}</td>
                     <td className="p-0">{renderEventReceiptCell(r, 'CI')}</td>
                     <td className="p-0">{renderEventReceiptCell(r, 'CE')}</td>
