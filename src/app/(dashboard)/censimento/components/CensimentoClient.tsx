@@ -449,7 +449,7 @@ export default function CensimentoClient({
                   <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer touch-min">
                     <Checkbox 
                       checked={r.ricevuta_censimento === true}
-                      onCheckedChange={() => toggleRicevuta(r.id, r.ricevuta_censimento)}
+                      disabled
                       className="h-4 w-4"
                     />
                     Ricevuta Cartacea
