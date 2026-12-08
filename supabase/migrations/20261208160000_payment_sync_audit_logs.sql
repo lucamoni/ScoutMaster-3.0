@@ -35,7 +35,8 @@ GRANT SELECT, INSERT ON TABLE public.payment_audit_logs TO service_role;
 GRANT USAGE, SELECT ON SEQUENCE public.payment_audit_logs_id_seq TO service_role;
 
 CREATE SCHEMA IF NOT EXISTS private;
-REVOKE ALL ON SCHEMA private FROM PUBLIC, anon, authenticated;
+-- Keep the existing staff-role helper available to RLS policies.
+GRANT USAGE ON SCHEMA private TO authenticated;
 
 CREATE OR REPLACE FUNCTION private.capture_payment_audit()
 RETURNS trigger
@@ -129,6 +130,7 @@ BEGIN
   RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
 END;
 $function$;
+REVOKE ALL ON FUNCTION private.capture_payment_audit() FROM PUBLIC, anon, authenticated;
 
 DROP TRIGGER IF EXISTS payment_audit_ragazzi ON public.ragazzi;
 CREATE TRIGGER payment_audit_ragazzi AFTER INSERT OR UPDATE OR DELETE ON public.ragazzi
