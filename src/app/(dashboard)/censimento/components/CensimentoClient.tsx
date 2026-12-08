@@ -12,7 +12,7 @@ import { Save, Calculator, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
-import { saveAnnualDocument } from '@/lib/annualDocuments'
+import { loadAnnualDocuments, saveAnnualDocument } from '@/lib/annualDocuments'
 import type { ArchivedAnnualDocument } from '@/lib/annualDocumentsModel'
 
 import { createClient } from '@/lib/supabase/client'
@@ -48,6 +48,11 @@ export default function CensimentoClient({
   const router = useRouter()
   useEffect(() => { setRagazzi(initialRagazzi) }, [initialRagazzi])
   useEffect(() => { setIncludeCensus(initialIncludeCensus) }, [initialIncludeCensus])
+  useEffect(() => {
+    let active = true
+    loadAnnualDocuments(currentYear).then(data => { if (active) setCensusReceipts(data.archivedFiles.filter(file => file.tipo_documento === 'ricevuta_censimento')) }).catch(() => { if (active) toast.error('Non riesco a verificare le ricevute censimento già archiviate') })
+    return () => { active = false }
+  }, [currentYear])
   const [filterPattuglia, setFilterPattuglia] = useState<string>('TUTTE')
   const [calcNumFratelli, setCalcNumFratelli] = useState<number>(2)
   const [paymentTarget, setPaymentTarget] = useState<Ragazzo | null>(null)
@@ -55,6 +60,7 @@ export default function CensimentoClient({
   const [paymentMethod, setPaymentMethod] = useState<'Contanti' | 'Bonifico' | 'Carta'>('Bonifico')
   const [paymentAmount, setPaymentAmount] = useState('')
   const [savingPayment, setSavingPayment] = useState(false)
+  const [censusReceipts, setCensusReceipts] = useState<ArchivedAnnualDocument[]>([])
 
   const supabase = createClient()
 
@@ -123,10 +129,11 @@ export default function CensimentoClient({
     const ragazzo = ragazzi.find(item => item.id === id)
     if (!ragazzo) return
     if (!current) {
+      const existingReceipt = censusReceipts.find(file => file.ragazzo_id === id)
       setPaymentTarget(ragazzo)
-      setPaymentAmount(String(ragazzo.importo_censimento ?? numStandard))
+      setPaymentAmount(String(existingReceipt?.importo_pagato ?? ragazzo.importo_censimento ?? numStandard))
       setPaymentFile(null)
-      setPaymentMethod('Bonifico')
+      setPaymentMethod(existingReceipt?.metodo_pagamento === 'Contanti' || existingReceipt?.metodo_pagamento === 'Carta' ? existingReceipt.metodo_pagamento : 'Bonifico')
       return
     }
     const { error } = await annualBoyUpdate(id, { quota_censimento: false }, currentYear)
@@ -136,27 +143,32 @@ export default function CensimentoClient({
   }
 
   const confirmCensusPayment = async () => {
-    if (!paymentTarget || !paymentFile) { toast.error('Carica la ricevuta del pagamento per procedere'); return }
+    if (!paymentTarget) return
+    const existingReceipt = censusReceipts.find(file => file.ragazzo_id === paymentTarget.id)
+    if (!paymentFile && !existingReceipt) { toast.error('Carica la ricevuta del pagamento per procedere'); return }
     const amount = Number(paymentAmount)
     if (!Number.isFinite(amount) || amount < 0) { toast.error('Inserisci una quota valida'); return }
-    if (!paymentFile.size || paymentFile.size > 3 * 1024 * 1024) { toast.error('La ricevuta deve essere inferiore a 3 MB'); return }
+    if (paymentFile && (!paymentFile.size || paymentFile.size > 3 * 1024 * 1024)) { toast.error('La ricevuta deve essere inferiore a 3 MB'); return }
     setSavingPayment(true)
     try {
-      const fileUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('File non leggibile'))
-        reader.onerror = () => reject(new Error('File non leggibile'))
-        reader.readAsDataURL(paymentFile)
-      })
-      const item: ArchivedAnnualDocument = {
-        id: `census-${paymentTarget.id}`, ragazzo_id: paymentTarget.id,
-        ragazzo_nome: `${paymentTarget.nome} ${paymentTarget.cognome}`,
-        titolo_documento: `Ricevuta Censimento - ${paymentTarget.nome} ${paymentTarget.cognome}`,
-        tipo_documento: 'ricevuta_censimento', file_name: paymentFile.name,
-        file_url: fileUrl, mime_type: paymentFile.type, created_at: new Date().toISOString(),
-        importo_pagato: amount, metodo_pagamento: paymentMethod
+      if (paymentFile) {
+        const fileUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('File non leggibile'))
+          reader.onerror = () => reject(new Error('File non leggibile'))
+          reader.readAsDataURL(paymentFile)
+        })
+        const item: ArchivedAnnualDocument = {
+          id: `census-${paymentTarget.id}`, ragazzo_id: paymentTarget.id,
+          ragazzo_nome: `${paymentTarget.nome} ${paymentTarget.cognome}`,
+          titolo_documento: `Ricevuta Censimento - ${paymentTarget.nome} ${paymentTarget.cognome}`,
+          tipo_documento: 'ricevuta_censimento', file_name: paymentFile.name,
+          file_url: fileUrl, mime_type: paymentFile.type, created_at: new Date().toISOString(),
+          importo_pagato: amount, metodo_pagamento: paymentMethod
+        }
+        await saveAnnualDocument(currentYear, 'file', item)
+        setCensusReceipts(prev => [item, ...prev.filter(file => file.ragazzo_id !== paymentTarget.id)])
       }
-      await saveAnnualDocument(currentYear, 'file', item)
       const { error } = await annualBoyUpdate(paymentTarget.id, { quota_censimento: true, ricevuta_censimento: true, importo_censimento: amount }, currentYear, { method: paymentMethod })
       if (error) throw new Error(error.message)
       setRagazzi(prev => prev.map(item => item.id === paymentTarget.id ? { ...item, quota_censimento: true, ricevuta_censimento: true, importo_censimento: amount } : item))
@@ -315,7 +327,7 @@ export default function CensimentoClient({
             <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={paymentMethod} onValueChange={value => setPaymentMethod((value || 'Bonifico') as 'Contanti' | 'Bonifico' | 'Carta')}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Bonifico</SelectItem><SelectItem value="Carta">Carta</SelectItem></SelectContent></Select></div>
             <div className="space-y-1"><Label>Ricevuta / contabile (PDF o foto)</Label><Input type="file" accept="image/*,application/pdf" onChange={event => setPaymentFile(event.target.files?.[0] || null)} /></div>
           </div>
-          <DialogFooter><Button variant="outline" onClick={() => setPaymentTarget(null)} disabled={savingPayment}>Annulla</Button><Button onClick={confirmCensusPayment} disabled={savingPayment || !paymentFile}>{savingPayment ? 'Salvataggio…' : 'Registra pagamento e ricevuta'}</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={() => setPaymentTarget(null)} disabled={savingPayment}>Annulla</Button><Button onClick={confirmCensusPayment} disabled={savingPayment || (!paymentFile && !censusReceipts.some(file => file.ragazzo_id === paymentTarget?.id))}>{savingPayment ? 'Salvataggio…' : 'Registra pagamento'}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
