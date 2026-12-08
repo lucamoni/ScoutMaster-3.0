@@ -11,6 +11,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Save, Calculator, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Card } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
+import { loadAnnualDocuments, saveAnnualDocument } from '@/lib/annualDocuments'
+import type { ArchivedAnnualDocument } from '@/lib/annualDocumentsModel'
+import { documentFileUrl } from '@/lib/annualDocumentsModel'
 
 import { createClient } from '@/lib/supabase/client'
 import { CENSUS_INCOME_SETTING } from '@/lib/utils/censusAccounting'
@@ -47,6 +51,11 @@ export default function CensimentoClient({
   useEffect(() => { setIncludeCensus(initialIncludeCensus) }, [initialIncludeCensus])
   const [filterPattuglia, setFilterPattuglia] = useState<string>('TUTTE')
   const [calcNumFratelli, setCalcNumFratelli] = useState<number>(2)
+  const [paymentTarget, setPaymentTarget] = useState<Ragazzo | null>(null)
+  const [paymentFile, setPaymentFile] = useState<File | null>(null)
+  const [paymentMethod, setPaymentMethod] = useState<'Contanti' | 'Bonifico'>('Bonifico')
+  const [paymentAmount, setPaymentAmount] = useState('')
+  const [savingPayment, setSavingPayment] = useState(false)
 
   const supabase = createClient()
 
@@ -112,25 +121,57 @@ export default function CensimentoClient({
   }
 
   const toggleQuotaPagata = async (id: string, current: boolean | null) => {
-    const newVal = !current
     const ragazzo = ragazzi.find(item => item.id === id)
     if (!ragazzo) return
-
-    setRagazzi(prev => prev.map(item => item.id === id ? { ...item, quota_censimento: newVal } : item))
-
-    const { error: ragazzoError } = await annualBoyUpdate(id, { quota_censimento: newVal }, currentYear)
-
-    if (ragazzoError) {
-      setRagazzi(prev => prev.map(item => item.id === id ? { ...item, quota_censimento: current } : item))
-      toast.error('Impossibile aggiornare il censimento')
+    if (!current) {
+      setPaymentTarget(ragazzo)
+      setPaymentAmount(String(ragazzo.importo_censimento ?? (Number(ragazzo.pattuglia) ? numStandard : numStandard)))
+      setPaymentFile(null)
+      setPaymentMethod('Bonifico')
       return
     }
+    const { error } = await annualBoyUpdate(id, { quota_censimento: false }, currentYear)
+    if (error) { toast.error(error.message || 'Impossibile aggiornare il censimento'); return }
+    setRagazzi(prev => prev.map(item => item.id === id ? { ...item, quota_censimento: false } : item))
+    toast.success('Pagamento censimento annullato')
+  }
 
-    toast.success(newVal ? 'Censimento saldato' : 'Pagamento censimento annullato')
+  const confirmCensusPayment = async () => {
+    if (!paymentTarget || !paymentFile) { toast.error('Carica la ricevuta del pagamento per procedere'); return }
+    const amount = Number(paymentAmount)
+    if (!Number.isFinite(amount) || amount < 0) { toast.error('Inserisci una quota valida'); return }
+    if (!paymentFile.size || paymentFile.size > 3 * 1024 * 1024) { toast.error('La ricevuta deve essere inferiore a 3 MB'); return }
+    setSavingPayment(true)
+    try {
+      const fileUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('File non leggibile'))
+        reader.onerror = () => reject(new Error('File non leggibile'))
+        reader.readAsDataURL(paymentFile)
+      })
+      const item: ArchivedAnnualDocument = {
+        id: `census-${paymentTarget.id}`, ragazzo_id: paymentTarget.id,
+        ragazzo_nome: `${paymentTarget.nome} ${paymentTarget.cognome}`,
+        titolo_documento: `Ricevuta Censimento - ${paymentTarget.nome} ${paymentTarget.cognome}`,
+        tipo_documento: 'ricevuta_censimento', file_name: paymentFile.name,
+        file_url: fileUrl, mime_type: paymentFile.type, created_at: new Date().toISOString(),
+        importo_pagato: amount, metodo_pagamento: paymentMethod
+      }
+      await saveAnnualDocument(currentYear, 'file', item)
+      const { error } = await annualBoyUpdate(paymentTarget.id, { quota_censimento: true, ricevuta_censimento: true, importo_censimento: amount }, currentYear, { method: paymentMethod })
+      if (error) throw new Error(error.message)
+      setRagazzi(prev => prev.map(item => item.id === paymentTarget.id ? { ...item, quota_censimento: true, ricevuta_censimento: true, importo_censimento: amount } : item))
+      toast.success(`Censimento saldato e ricevuta archiviata per ${paymentTarget.nome}`)
+      setPaymentTarget(null); setPaymentFile(null)
+      router.refresh()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Impossibile registrare il pagamento e la ricevuta')
+    } finally { setSavingPayment(false) }
   }
 
   const toggleRicevuta = async (id: string, current: boolean | null) => {
     const newVal = !current
+    if (newVal) { toast.info('Per spuntare la ricevuta, carica il documento dall’Archivio Documenti'); return }
     setRagazzi(prev => prev.map(r => r.id === id ? { ...r, ricevuta_censimento: newVal } : r))
     const { error } = await annualBoyUpdate(id, { ricevuta_censimento: newVal } as Database['public']['Tables']['ragazzi']['Update'], currentYear)
 
@@ -275,6 +316,21 @@ export default function CensimentoClient({
           </div>
         </details>
       </div>
+
+      <Dialog open={!!paymentTarget} onOpenChange={open => { if (!open && !savingPayment) setPaymentTarget(null) }}>
+        <DialogContent className="sm:max-w-[460px]">
+          <DialogHeader>
+            <DialogTitle>Registra pagamento censimento</DialogTitle>
+            <DialogDescription>Per {paymentTarget?.nome} {paymentTarget?.cognome}. Il pagamento verrà inserito in Cassa secondo le impostazioni del censimento e la ricevuta sarà archiviata automaticamente.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1"><Label>Quota effettivamente pagata (€)</Label><Input type="number" min="0" step="0.01" value={paymentAmount} onChange={event => setPaymentAmount(event.target.value)} /></div>
+            <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={paymentMethod} onValueChange={value => setPaymentMethod((value || 'Bonifico') as 'Contanti' | 'Bonifico')}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Bonifico</SelectItem></SelectContent></Select></div>
+            <div className="space-y-1"><Label>Ricevuta / contabile (PDF o foto)</Label><Input type="file" accept="image/*,application/pdf" onChange={event => setPaymentFile(event.target.files?.[0] || null)} /></div>
+          </div>
+          <DialogFooter><Button variant="outline" onClick={() => setPaymentTarget(null)} disabled={savingPayment}>Annulla</Button><Button onClick={confirmCensusPayment} disabled={savingPayment || !paymentFile}>{savingPayment ? 'Salvataggio…' : 'Registra pagamento e ricevuta'}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Tabellone Censimento */}
       <div className="space-y-4">
