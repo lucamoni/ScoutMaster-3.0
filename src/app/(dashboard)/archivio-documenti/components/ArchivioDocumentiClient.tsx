@@ -152,7 +152,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
           if (error) throw new Error(error.message)
           setRagazzi(previous => previous.map(person => person.id === targetScoutForUpload.id ? { ...person, quota_censimento: true, ricevuta_censimento: true, importo_censimento: amount } : person))
         } else if (isEventReceipt && selectedEvent) {
-          const response = await fetch('/api/uscite/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ragazziIds: [targetScoutForUpload.id], eventoId: selectedEvent.id, riscosso: true, metodoPagamento: uploadMetodo, quotaDovuta: amount }) })
+          const response = await fetch('/api/uscite/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ragazziIds: [targetScoutForUpload.id], eventoId: selectedEvent.id, riscosso: true, metodoPagamento: uploadMetodo, quotaDovuta: amount, aggiornaMetodoEvento: false }) })
           const result = await response.json()
           if (!response.ok || !result.success) throw new Error(result.error || 'Pagamento del campo non aggiornato in Cassa')
         } else if (uploadTipoDoc in targetScoutForUpload) {
