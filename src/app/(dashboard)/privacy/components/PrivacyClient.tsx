@@ -353,8 +353,10 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
 
     try {
       await autoArchiveScannedFile(scout.id, `${scout.nome} ${scout.cognome}`, getCategoryLabel(selectedCategory), selectedCategory === 'ricevuta_censimento' ? { importo_pagato: censusAmount, metodo_pagamento: censusReceiptMethod } : {})
-      const { error } = await annualBoyUpdate(scout.id, updatePayload, currentYear, selectedCategory === 'ricevuta_censimento' ? { method: censusReceiptMethod } : undefined)
-      if (error) throw error
+      if (Object.keys(updatePayload).length > 0) {
+        const { error } = await annualBoyUpdate(scout.id, updatePayload, currentYear, selectedCategory === 'ricevuta_censimento' ? { method: censusReceiptMethod } : undefined)
+        if (error) throw error
+      }
 
       toast.success(`Documento per ${scout.nome} ${scout.cognome} salvato in "${getCategoryLabel(selectedCategory)}" ed anagrafica aggiornata!`)
       setRagazzi(prev => prev.map(r => r.id === scout.id ? { ...r, ...updatePayload } : r))
