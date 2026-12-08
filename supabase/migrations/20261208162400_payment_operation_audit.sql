@@ -3,12 +3,14 @@ BEGIN;
 CREATE SCHEMA IF NOT EXISTS private;
 GRANT USAGE ON SCHEMA private TO service_role;
 
-CREATE TABLE IF NOT EXISTS private.payment_operation_audit (
+CREATE TABLE IF NOT EXISTS public.payment_operation_audit (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   created_at timestamptz NOT NULL DEFAULT now(),
   transaction_id bigint NOT NULL DEFAULT txid_current(),
   actor_id uuid,
-  operation text NOT NULL CHECK (operation IN ('INSERT', 'UPDATE', 'DELETE')),
+  operation text NOT NULL CHECK (operation IN ('INSERT', 'UPDATE', 'DELETE', 'SYNC')),
+  outcome text NOT NULL DEFAULT 'SUCCESS' CHECK (outcome IN ('SUCCESS', 'FAILED')),
+  error_message text,
   entity text NOT NULL,
   entity_id uuid,
   ragazzo_id uuid,
@@ -17,16 +19,17 @@ CREATE TABLE IF NOT EXISTS private.payment_operation_audit (
   after_state jsonb
 );
 
-ALTER TABLE private.payment_operation_audit ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE private.payment_operation_audit FROM PUBLIC, anon, authenticated;
-GRANT SELECT ON TABLE private.payment_operation_audit TO service_role;
+ALTER TABLE public.payment_operation_audit ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.payment_operation_audit FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT ON TABLE public.payment_operation_audit TO service_role;
+GRANT USAGE, SELECT ON SEQUENCE public.payment_operation_audit_id_seq TO service_role;
 
 CREATE INDEX IF NOT EXISTS payment_operation_audit_created_at_idx
-  ON private.payment_operation_audit (created_at DESC);
+  ON public.payment_operation_audit (created_at DESC);
 CREATE INDEX IF NOT EXISTS payment_operation_audit_ragazzo_idx
-  ON private.payment_operation_audit (ragazzo_id, created_at DESC);
+  ON public.payment_operation_audit (ragazzo_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS payment_operation_audit_transaction_idx
-  ON private.payment_operation_audit (transaction_id);
+  ON public.payment_operation_audit (transaction_id);
 
 CREATE OR REPLACE FUNCTION private.capture_payment_audit()
 RETURNS trigger
@@ -145,7 +148,7 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  INSERT INTO private.payment_operation_audit (
+  INSERT INTO public.payment_operation_audit (
     actor_id, operation, entity, entity_id, ragazzo_id, evento_id,
     before_state, after_state
   )
