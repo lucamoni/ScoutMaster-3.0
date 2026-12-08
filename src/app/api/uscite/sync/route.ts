@@ -17,23 +17,25 @@ export async function POST(request: Request) {
   } = {}
   const writeOperationAudit = async (outcome: 'SUCCESS' | 'FAILED', errorMessage?: string) => {
     if (!auditClient || !operationContext.actorId) return
-    const { error } = await (auditClient as any).from('payment_operation_audit').insert({
-      actor_id: operationContext.actorId,
-      operation: 'SYNC',
-      entity: 'uscite_sync_api',
-      entity_id: operationContext.eventoId || null,
-      evento_id: operationContext.eventoId || null,
-      ragazzo_id: operationContext.ragazziIds?.length === 1 ? operationContext.ragazziIds[0] : null,
-      outcome,
-      error_message: errorMessage || null,
-      before_state: operationContext.beforeState || null,
-      after_state: operationContext.afterState || null
-    })
-    if (error) {
+    try {
+      const { error } = await (auditClient as any).from('payment_operation_audit').insert({
+        actor_id: operationContext.actorId,
+        operation: 'SYNC',
+        entity: 'uscite_sync_api',
+        entity_id: operationContext.eventoId || null,
+        evento_id: operationContext.eventoId || null,
+        ragazzo_id: operationContext.ragazziIds?.length === 1 ? operationContext.ragazziIds[0] : null,
+        outcome,
+        error_message: errorMessage || null,
+        before_state: operationContext.beforeState || null,
+        after_state: operationContext.afterState || null
+      })
+      if (error) throw error
+    } catch (error) {
       console.error('[PAYMENT_AUDIT_WRITE_FAILED]', JSON.stringify({
         eventoId: operationContext.eventoId,
         outcome,
-        error: error.message
+        error: error instanceof Error ? error.message : 'Errore scrittura audit'
       }))
     }
   }
@@ -165,9 +167,6 @@ export async function POST(request: Request) {
     const savedPartecipazioni = initialSavedPartecipazioni
 
     const finalParts = savedPartecipazioni || []
-    if (finalParts.length !== ragazziIds.length) {
-      throw new Error('Non tutte le partecipazioni sono state salvate')
-    }
     const finalPartsMap = new Map(finalParts.map(p => [p.ragazzo_id, p]))
     const rollbackPaymentStates = async () => {
       const results = await Promise.all(finalParts.map(part => {
@@ -185,6 +184,9 @@ export async function POST(request: Request) {
       if (failed?.error) throw new Error('Ripristino partecipazioni non riuscito: ' + failed.error.message)
     }
     rollbackPaymentChanges = rollbackPaymentStates
+    if (finalParts.length !== ragazziIds.length) {
+      throw new Error('Non tutte le partecipazioni sono state salvate')
+    }
 
     // 5. Batch gestisci Registro Spese (Cassa)
     const partIds = finalParts.map(p => p.id).filter(Boolean)
