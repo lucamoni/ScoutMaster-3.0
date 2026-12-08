@@ -183,8 +183,14 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
   const handleDeleteFile = async (fileId: string) => {
     if (!confirm('Eliminare questo documento dall’archivio dell’anno selezionato?')) return
     try {
+      const archived = archivedFiles.find(file => file.id === fileId)
       await deleteAnnualDocument(currentYear, 'file', fileId)
       setArchivedFiles(previous => previous.filter(file => file.id !== fileId))
+      if (archived?.tipo_documento === 'ricevuta_censimento') {
+        const { error } = await annualBoyUpdate(archived.ragazzo_id, { ricevuta_censimento: false }, currentYear)
+        if (error) toast.warning('Documento eliminato, ma la flag censimento non è stata aggiornata')
+        else setRagazzi(previous => previous.map(person => person.id === archived.ragazzo_id ? { ...person, ricevuta_censimento: false } : person))
+      }
       toast.success('Documento rimosso dall’archivio')
       if (previewFile?.id === fileId) setPreviewFile(null)
     } catch { toast.error('Documento non eliminato') }
