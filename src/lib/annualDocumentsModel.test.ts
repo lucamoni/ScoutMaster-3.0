@@ -77,3 +77,16 @@ it('accepts card as a census receipt payment method', () => {
   })
   expect(parsed.data).toMatchObject({ importo_pagato: 45, metodo_pagamento: 'Carta' })
 })
+
+it('recognizes historical quota_censimento uploads as census receipts without mutating stored records', () => {
+  const historical = { ...file, id: 'old-census-file', tipo_documento: 'quota_censimento' }
+  const records: AnnualDocumentRecord[] = [
+    { anno_scout: '2026-2027', kind: 'file', id: historical.id, dati: historical },
+  ]
+  const before = JSON.stringify(records)
+  const grouped = groupAnnualDocuments(records, '2026-2027')
+  expect(grouped.archivedFiles).toMatchObject([
+    { id: 'old-census-file', tipo_documento: 'ricevuta_censimento', ragazzo_id: boyId },
+  ])
+  expect(JSON.stringify(records)).toBe(before)
+})
