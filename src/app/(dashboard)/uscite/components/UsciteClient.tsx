@@ -495,7 +495,6 @@ export default function UsciteClient({
         if (!updatedParts || updatedParts.length !== ragazziIds.length) {
           throw new Error(`Conferma incompleta per evento ${ev?.nome_evento || eId}`)
         }
-        const updatedMap = new Map(updatedParts.map(p => [`${p.ragazzo_id}-${p.evento_id}`, p]))
         setPartecipazioni(prev => {
           const filtered = prev.filter(p => !(p.evento_id === eId && ragazziIds.includes(p.ragazzo_id || '')))
           return [...filtered, ...updatedParts]
