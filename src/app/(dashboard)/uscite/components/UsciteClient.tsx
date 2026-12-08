@@ -149,88 +149,6 @@ export default function UsciteClient({
     }
   }, [supabase, currentYear])
 
-  // Helper per l'upsert sicuro su Supabase con fallback automatico per i vincoli di stato_presenza
-  const upsertPartecipazioneDB = async (payload: {
-    ragazzo_id: string
-    evento_id: string
-    stato_presenza: string
-    riscosso: boolean
-    metodo_pagamento: string | null
-    quota_dovuta: number | null
-  }) => {
-    // 1. Verifica se esiste già un record per questo ragazzo ed evento
-    const { data: existing } = await supabase
-      .from('partecipazioni_eventi')
-      .select('id')
-      .eq('ragazzo_id', payload.ragazzo_id)
-      .eq('evento_id', payload.evento_id)
-      .maybeSingle()
-
-    let data: { id: string } | null = null
-    let error: { code?: string; message?: string; details?: string } | null = null
-
-    if (existing?.id) {
-      const res = await supabase
-        .from('partecipazioni_eventi')
-        .update(payload as Database['public']['Tables']['partecipazioni_eventi']['Update'])
-        .eq('id', existing.id)
-        .select('id')
-      data = res.data?.[0] || null
-      error = res.error
-    } else {
-      const res = await supabase
-        .from('partecipazioni_eventi')
-        .insert(payload as Database['public']['Tables']['partecipazioni_eventi']['Insert'])
-        .select('id')
-      data = res.data?.[0] || null
-      error = res.error
-    }
-
-    // 2. Se c'è un vincolo check su stato_presenza o metodo_pagamento (23514), riprova in MAIUSCOLO
-    if (error && (error.code === '23514' || error.message?.includes('stato_presenza') || error.message?.includes('metodo'))) {
-      const retryPayload = { 
-        ...payload, 
-        stato_presenza: payload.stato_presenza ? payload.stato_presenza.toUpperCase() : 'PRESENTE',
-        metodo_pagamento: payload.metodo_pagamento ? payload.metodo_pagamento.toUpperCase() : 'CONTANTI'
-      }
-      if (existing?.id) {
-        const retry = await supabase
-          .from('partecipazioni_eventi')
-          .update(retryPayload as Database['public']['Tables']['partecipazioni_eventi']['Update'])
-          .eq('id', existing.id)
-          .select('id')
-        data = retry.data?.[0] || null
-        error = retry.error
-      } else {
-        const retry = await supabase
-          .from('partecipazioni_eventi')
-          .insert(retryPayload as Database['public']['Tables']['partecipazioni_eventi']['Insert'])
-          .select('id')
-        data = retry.data?.[0] || null
-        error = retry.error
-      }
-    }    if (error) {
-      console.error('Errore durante salvataggio partecipazione:', error.message || error.details || error.code || error)
-    }
-
-    // Se data è nullo o l'insert non ha restituito l'id, effettua una refetch immediata su DB per recuperare l'ID
-    if (!data?.id) {
-      const { data: refetch } = await supabase
-        .from('partecipazioni_eventi')
-        .select('id')
-        .eq('ragazzo_id', payload.ragazzo_id)
-        .eq('evento_id', payload.evento_id)
-        .maybeSingle()
-      if (refetch?.id) {
-        data = { id: refetch.id }
-      } else if (existing?.id) {
-        data = { id: existing.id }
-      }
-    }
-
-    return { data, error }
-  }
-
   // Helper per l'upsert sicuro su registro_spese
   const upsertSpesaCassaDB = async (payload: {
     importo: number,
@@ -385,20 +303,33 @@ export default function UsciteClient({
           riscosso: field === 'riscosso' ? (value as boolean) : undefined,
           metodoPagamento: field === 'metodo_pagamento' ? (value as string) : (field === 'riscosso' && value === true && savedReceipt?.metodo_pagamento ? savedReceipt.metodo_pagamento : undefined),
           quotaDovuta: field === 'quota_dovuta' ? (value as number | null) : (field === 'riscosso' && value === true && savedReceipt?.importo_pagato != null ? savedReceipt.importo_pagato : undefined),
-          aggiornaMetodoEvento: field === 'riscosso' && value === true ? false : undefined
+          aggiornaMetodoEvento: (field === 'riscosso' && value === true) || field === 'metodo_pagamento' ? false : undefined
         })
       })
 
       const data = await res.json()
-      if (data.updatedPartecipazioni && data.updatedPartecipazioni.length > 0) {
-        const serverPart = data.updatedPartecipazioni[0]
-        setPartecipazioni(prev => prev.map(p => p.ragazzo_id === ragazzoId && p.evento_id === eventoId ? serverPart : p))
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Salvataggio partecipazione non riuscito')
       }
+      const serverPart = data.updatedPartecipazioni?.[0] as Partecipazione | undefined
+      if (!serverPart) throw new Error('Il server non ha confermato il salvataggio')
+      setPartecipazioni(prev => prev.map(p => p.ragazzo_id === ragazzoId && p.evento_id === eventoId ? serverPart : p))
       if (data.updatedEventoMetodo) {
         setEventi(prev => prev.map(e => e.id === eventoId ? { ...e, metodo_pagamento: data.updatedEventoMetodo } : e))
       }
     } catch (e) {
-      console.error("Errore sync partecipazione:", e)
+      const { data: latest, error: reloadError } = await supabase
+        .from('partecipazioni_eventi')
+        .select('*')
+        .eq('ragazzo_id', ragazzoId)
+        .eq('evento_id', eventoId)
+        .maybeSingle()
+      setPartecipazioni(prev => {
+        const filtered = prev.filter(p => !(p.ragazzo_id === ragazzoId && p.evento_id === eventoId))
+        if (latest) return [...filtered, latest]
+        return !reloadError && !latest ? filtered : existing ? [...filtered, existing] : filtered
+      })
+      toast.error(e instanceof Error ? e.message : 'Errore durante il salvataggio della partecipazione')
     }
   }
 
@@ -426,6 +357,9 @@ export default function UsciteClient({
       if (needsReceipt.length) { toast.error('Per registrare i pagamenti CI/CE carica prima la ricevuta per ogni ragazzo dalla sua casella.'); return }
     }
     setIsBulkLoading(true)
+    const previousParticipazioni = partecipazioni
+    const previousEventi = eventi
+    const completedEventIds: string[] = []
 
     // 1. Optimistic Update nella UI in tempo reale
     setPartecipazioni(prev => {
@@ -466,7 +400,6 @@ export default function UsciteClient({
     try {
       for (const eId of eventiIds) {
         const ev = eventi.find(e => e.id === eId)
-        const targetMetodo = metodoPagamento || toCanonicalMetodo(ev?.metodo_pagamento, 'Bonifico')
         const res = await fetch('/api/uscite/sync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -475,26 +408,62 @@ export default function UsciteClient({
             eventoId: eId,
             statoPresenza,
             riscosso,
-            metodoPagamento: targetMetodo
+            ...(metodoPagamento !== undefined ? { metodoPagamento } : {}),
+            ...(metodoPagamento !== undefined ? { aggiornaMetodoEvento: true } : {})
           })
         })
 
         const data = await res.json()
-        if (data.updatedPartecipazioni) {
-          const updatedParts = data.updatedPartecipazioni as Partecipazione[]
-          const updatedMap = new Map(updatedParts.map(p => [`${p.ragazzo_id}-${p.evento_id}`, p]))
-          
-          setPartecipazioni(prev => prev.map(p => {
-            const match = updatedMap.get(`${p.ragazzo_id}-${p.evento_id}`)
-            return match || p
-          }))
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `Salvataggio evento ${ev?.nome_evento || eId} non riuscito`)
         }
+        const updatedParts = data.updatedPartecipazioni as Partecipazione[] | undefined
+        if (!updatedParts || updatedParts.length !== ragazziIds.length) {
+          throw new Error(`Conferma incompleta per evento ${ev?.nome_evento || eId}`)
+        }
+        setPartecipazioni(prev => {
+          const filtered = prev.filter(p => !(p.evento_id === eId && ragazziIds.includes(p.ragazzo_id || '')))
+          return [...filtered, ...updatedParts]
+        })
         if (data.updatedEventoMetodo) {
           setEventi(prev => prev.map(e => e.id === eId ? { ...e, metodo_pagamento: data.updatedEventoMetodo } : e))
         }
+        completedEventIds.push(eId)
       }
     } catch (e) {
-      console.error("Errore bulk sync uscite:", e)
+      const { data: latestParts, error: reloadPartsError } = await supabase
+        .from('partecipazioni_eventi')
+        .select('*')
+        .in('evento_id', eventiIds)
+        .in('ragazzo_id', ragazziIds)
+      if (!reloadPartsError && latestParts) {
+        setPartecipazioni(prev => {
+          const restored = prev.filter(p => !(eventiIds.includes(p.evento_id || '') && ragazziIds.includes(p.ragazzo_id || '')))
+          return [...restored, ...latestParts]
+        })
+      } else {
+        setPartecipazioni(prev => {
+          const incompleteIds = new Set(eventiIds.filter(id => !completedEventIds.includes(id)))
+          const restored = prev.filter(p => !(incompleteIds.has(p.evento_id || '') && ragazziIds.includes(p.ragazzo_id || '')))
+          const originals = previousParticipazioni.filter(p => incompleteIds.has(p.evento_id || '') && ragazziIds.includes(p.ragazzo_id || ''))
+          return [...restored, ...originals]
+        })
+      }
+      if (metodoPagamento !== undefined) {
+        const { data: latestEvents, error: reloadEventsError } = await supabase
+          .from('eventi')
+          .select('*')
+          .in('id', eventiIds)
+        if (!reloadEventsError && latestEvents) {
+          setEventi(prev => [...prev.filter(evento => !eventiIds.includes(evento.id)), ...latestEvents])
+        } else {
+          setEventi(prev => prev.map(evento => previousEventi.find(original => original.id === evento.id) || evento))
+        }
+      }
+      const partial = completedEventIds.length
+        ? `${completedEventIds.length} evento/i salvato/i. `
+        : ''
+      toast.error(`${partial}${e instanceof Error ? e.message : 'Errore durante il salvataggio multiplo'}`)
     } finally {
       setIsBulkLoading(false)
     }

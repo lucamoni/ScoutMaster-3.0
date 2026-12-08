@@ -6,8 +6,51 @@ import { getCurrentAnnoScout } from '@/lib/utils/payment'
 import { toCanonicalMetodo } from '@/lib/utils/payment'
 
 export async function POST(request: Request) {
+  let rollbackPaymentChanges: (() => Promise<void>) | null = null
+  let auditClient: ReturnType<typeof createAdminClient> | null = null
+  let operationContext: {
+    actorId?: string
+    eventoId?: string
+    ragazziIds?: string[]
+    beforeState?: Record<string, unknown>
+    afterState?: Record<string, unknown>
+  } = {}
+  const writeOperationAudit = async (outcome: 'SUCCESS' | 'FAILED', errorMessage?: string) => {
+    if (!auditClient || !operationContext.actorId) return
+    try {
+      const beforeParts = (operationContext.beforeState?.participations || []) as Array<Record<string, unknown>>
+      const afterParts = (operationContext.afterState?.participations || []) as Array<Record<string, unknown>>
+      const singleBefore = beforeParts.length === 1 ? beforeParts[0] : null
+      const singleAfter = afterParts.length === 1 ? afterParts[0] : null
+      const { error } = await (auditClient as any).from('payment_audit_logs').insert({
+        actor_id: operationContext.actorId,
+        source_table: 'api_sync',
+        source_id: operationContext.eventoId,
+        operation: 'SYNC',
+        ragazzo_id: operationContext.ragazziIds?.length === 1 ? operationContext.ragazziIds[0] : null,
+        evento_id: operationContext.eventoId,
+        paid_before: singleBefore?.riscosso ?? null,
+        paid_after: singleAfter?.riscosso ?? null,
+        amount_before: singleBefore?.quota_dovuta ?? null,
+        amount_after: singleAfter?.quota_dovuta ?? null,
+        method_before: singleBefore?.metodo_pagamento ?? null,
+        method_after: singleAfter?.metodo_pagamento ?? null,
+        outcome,
+        error_message: errorMessage || null,
+        before_data: operationContext.beforeState || {},
+        after_data: operationContext.afterState || {}
+      })
+      if (error) throw error
+    } catch (error) {
+      console.error('[PAYMENT_AUDIT_WRITE_FAILED]', JSON.stringify({
+        eventoId: operationContext.eventoId,
+        outcome,
+        error: error instanceof Error ? error.message : 'Errore scrittura audit'
+      }))
+    }
+  }
   try {
-    await requireRole(['admin', 'capo', 'tesoriere'])
+    const { user } = await requireRole(['admin', 'capo', 'tesoriere'])
     const body = await request.json()
     const { 
       ragazziIds, 
@@ -26,6 +69,7 @@ export async function POST(request: Request) {
       quotaDovuta?: number | null
       aggiornaMetodoEvento?: boolean
     }
+    operationContext = { actorId: user.id, eventoId, ragazziIds: Array.isArray(ragazziIds) ? ragazziIds : [] }
 
     if (!eventoId || !ragazziIds || !Array.isArray(ragazziIds) || ragazziIds.length === 0) {
       return NextResponse.json({ error: 'Dati mancanti (eventoId o ragazziIds)' }, { status: 400 })
@@ -34,7 +78,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'La quota dovuta deve essere un importo valido e non negativo' }, { status: 400 })
     }
 
+    if (statoPresenza !== undefined && !['Presente', 'Assente', 'Pendolare'].includes(statoPresenza)) {
+      return NextResponse.json({ error: 'Stato presenza non valido' }, { status: 400 })
+    }
+    if (new Set(ragazziIds).size !== ragazziIds.length) {
+      return NextResponse.json({ error: 'Elenco ragazzi duplicato' }, { status: 400 })
+    }
+
     const supabase = createAdminClient()
+    auditClient = supabase
 
     // 1. Recupera l'evento target
     const { data: evento, error: eventoError } = await supabase
@@ -56,14 +108,31 @@ export async function POST(request: Request) {
     }
 
     // 3. Batch Fetch: Ragazzi & Partecipazioni Esistenti
-    const [{ data: ragazziList }, { data: existingParts }] = await Promise.all([
-      getAnnualBoys(getCurrentAnnoScout(new Date(`${evento.data_inizio}T12:00:00Z`)), true).then(data => ({data:data.filter(boy => ragazziIds.includes(boy.id))})),
+    const [ragazziList, existingPartsResult] = await Promise.all([
+      getAnnualBoys(getCurrentAnnoScout(new Date(`${evento.data_inizio}T12:00:00Z`)), true)
+        .then(data => data.filter(boy => ragazziIds.includes(boy.id))),
       supabase.from('partecipazioni_eventi').select('*').eq('evento_id', eventoId).in('ragazzo_id', ragazziIds)
     ])
+    if (existingPartsResult.error) throw existingPartsResult.error
+    const existingParts = existingPartsResult.data || []
 
-    if (!ragazziList || new Set(ragazziIds).size !== ragazziIds.length || ragazziList.length !== ragazziIds.length) return NextResponse.json({error:'Ragazzi non presenti nell’anagrafica dell’anno dell’evento'}, {status:400})
-    const ragazziMap = new Map((ragazziList || []).map(r => [r.id, r]))
-    const existingPartsMap = new Map((existingParts || []).map(p => [p.ragazzo_id, p]))
+    if (!ragazziList || ragazziList.length !== ragazziIds.length) {
+      return NextResponse.json({ error: 'Ragazzi non presenti nell’anagrafica dell’anno dell’evento' }, { status: 400 })
+    }
+    const ragazziMap = new Map(ragazziList.map(r => [r.id, r]))
+    const existingPartsMap = new Map(existingParts.map(p => [p.ragazzo_id, p]))
+    operationContext.beforeState = {
+      participations: ragazziIds.map(ragazzoId => {
+        const part = existingPartsMap.get(ragazzoId)
+        return part ? {
+          ragazzo_id: ragazzoId,
+          stato_presenza: part.stato_presenza,
+          riscosso: part.riscosso,
+          metodo_pagamento: part.metodo_pagamento,
+          quota_dovuta: part.quota_dovuta
+        } : { ragazzo_id: ragazzoId, exists: false }
+      })
+    }
 
     // 4. Prepara payload batch per partecipazioni_eventi
     const partPayloads = ragazziIds.map(rId => {
@@ -88,6 +157,15 @@ export async function POST(request: Request) {
         quota_dovuta: newQuota
       }
     })
+    operationContext.afterState = {
+      participations: partPayloads.map(part => ({
+        ragazzo_id: part.ragazzo_id,
+        stato_presenza: part.stato_presenza,
+        riscosso: part.riscosso,
+        metodo_pagamento: part.metodo_pagamento,
+        quota_dovuta: part.quota_dovuta
+      }))
+    }
 
     // Upsert batch partecipazioni
     const { data: initialSavedPartecipazioni, error: partErr } = await supabase
@@ -95,36 +173,29 @@ export async function POST(request: Request) {
       .upsert(partPayloads, { onConflict: 'ragazzo_id, evento_id' })
       .select('*')
 
-    let savedPartecipazioni = initialSavedPartecipazioni
-    if (partErr) {
-      console.error('[SYNC BULK ERROR] Upsert partecipazioni fallito, tentando fallback uppercase:', partErr)
-      const uppercasePartPayloads = partPayloads.map(p => ({
-        ...p,
-        stato_presenza: (p.stato_presenza || 'Presente').toUpperCase(),
-        metodo_pagamento: (p.metodo_pagamento || 'Bonifico').toUpperCase()
-      }))
-      const retry = await supabase
-        .from('partecipazioni_eventi')
-        .upsert(uppercasePartPayloads, { onConflict: 'ragazzo_id, evento_id' })
-        .select('*')
-
-      if (retry.error) throw retry.error
-      savedPartecipazioni = retry.data
-    }
+    if (partErr) throw partErr
+    const savedPartecipazioni = initialSavedPartecipazioni
 
     const finalParts = savedPartecipazioni || []
-    if (finalParts.length !== ragazziIds.length) {
-      throw new Error('Non tutte le partecipazioni sono state salvate')
-    }
     const finalPartsMap = new Map(finalParts.map(p => [p.ragazzo_id, p]))
     const rollbackPaymentStates = async () => {
-      await Promise.all(finalParts.map(part => {
+      const results = await Promise.all(finalParts.map(part => {
         const previous = existingPartsMap.get(part.ragazzo_id)
-        return supabase
-          .from('partecipazioni_eventi')
-          .update({ riscosso: previous?.riscosso === true })
-          .eq('id', part.id)
+        if (!previous) return supabase.from('partecipazioni_eventi').delete().eq('id', part.id)
+        return supabase.from('partecipazioni_eventi').update({
+          stato_presenza: previous.stato_presenza,
+          riscosso: previous.riscosso,
+          metodo_pagamento: previous.metodo_pagamento,
+          quota_dovuta: previous.quota_dovuta,
+          scheda_medica_consegnata: previous.scheda_medica_consegnata
+        }).eq('id', part.id)
       }))
+      const failed = results.find(result => result.error)
+      if (failed?.error) throw new Error('Ripristino partecipazioni non riuscito: ' + failed.error.message)
+    }
+    rollbackPaymentChanges = rollbackPaymentStates
+    if (finalParts.length !== ragazziIds.length) {
+      throw new Error('Non tutte le partecipazioni sono state salvate')
     }
 
     // 5. Batch gestisci Registro Spese (Cassa)
@@ -155,7 +226,6 @@ export async function POST(request: Request) {
         ? Number(part.quota_dovuta)
         : Number(evento.quota_standard || 0)
       if (!Number.isFinite(effectiveQuota) || effectiveQuota < 0) {
-        await rollbackPaymentStates()
         throw new Error(`Quota non valida per il ragazzo ${rId}`)
       }
       const canonicalMetodo = toCanonicalMetodo(part.metodo_pagamento || targetEventoMetodo, 'Bonifico')
@@ -183,17 +253,8 @@ export async function POST(request: Request) {
     // Exec batch upsert spese & batch delete. Never report success if the
     // ledger rejected a movement (for example because the year is closed).
     if (speseToUpsert.length > 0) {
-      let { error: spesaErr } = await supabase.from('registro_spese').upsert(speseToUpsert).select()
-      if (spesaErr && (spesaErr.code === '23514' || spesaErr.message?.includes('metodo'))) {
-        const upperSpese = speseToUpsert.map(s => ({ ...s, metodo: String(s.metodo).toUpperCase() }))
-        const retry = await supabase.from('registro_spese').upsert(upperSpese)
-        spesaErr = retry.error
-      }
-
-      if (spesaErr) {
-        await rollbackPaymentStates()
-        throw spesaErr
-      }
+      const { error: spesaErr } = await supabase.from('registro_spese').upsert(speseToUpsert).select()
+      if (spesaErr) throw spesaErr
     }
 
     if (speseIdsToDelete.length > 0) {
@@ -202,10 +263,7 @@ export async function POST(request: Request) {
         .delete()
         .in('id', speseIdsToDelete)
 
-      if (deleteError) {
-        await rollbackPaymentStates()
-        throw deleteError
-      }
+      if (deleteError) throw deleteError
     }
 
     if (metodoPagamento !== undefined && metodoPagamento !== null && aggiornaMetodoEvento !== false) {
@@ -216,10 +274,11 @@ export async function POST(request: Request) {
       if (methodError) throw methodError
     }
 
+    await writeOperationAudit('SUCCESS')
     return NextResponse.json({
       success: true,
       updatedPartecipazioni: finalParts,
-      updatedEventoMetodo: aggiornaMetodoEvento === false ? null : targetEventoMetodo,
+      updatedEventoMetodo: metodoPagamento != null && aggiornaMetodoEvento !== false ? targetEventoMetodo : null,
       count: finalParts.length
     })
 
@@ -227,8 +286,23 @@ export async function POST(request: Request) {
     const authResponse = authorizationErrorResponse(error)
     if (authResponse) return authResponse
 
-    const err = error as Error
-    console.error('Errore API sync uscite:', err)
-    return NextResponse.json({ error: err.message || 'Errore interno server' }, { status: 500 })
+    const err = error instanceof Error ? error : new Error('Errore interno server')
+    let rollbackError: string | null = null
+    if (rollbackPaymentChanges) {
+      try {
+        await rollbackPaymentChanges()
+      } catch (rollbackFailure) {
+        rollbackError = rollbackFailure instanceof Error ? rollbackFailure.message : 'Ripristino non riuscito'
+      }
+    }
+    await writeOperationAudit('FAILED', rollbackError ? `${err.message}. ${rollbackError}` : err.message)
+    console.error('[PAYMENT_SYNC_FAILED]', JSON.stringify({
+      ...operationContext,
+      error: err.message,
+      rollbackError
+    }))
+    return NextResponse.json({
+      error: rollbackError ? `${err.message}. ${rollbackError}` : err.message
+    }, { status: 500 })
   }
 }

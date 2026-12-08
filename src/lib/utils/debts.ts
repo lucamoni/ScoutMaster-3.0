@@ -58,6 +58,21 @@ export function getScoutMonthsUpTo(referenceDate = new Date(), currentYear = get
   return [...SCOUT_FEE_MONTHS]
 }
 
+
+export function getEventIdsToSettle(
+  participations: Array<Pick<DebtParticipation, 'evento_id' | 'riscosso'>>,
+  dueEventIds: string[],
+  selectedUnpaidEventIds: string[]
+): string[] {
+  const due = new Set(dueEventIds)
+  const selected = new Set(selectedUnpaidEventIds)
+  return Array.from(new Set(
+    participations
+      .filter(item => item.evento_id && item.riscosso !== true && due.has(item.evento_id) && !selected.has(item.evento_id))
+      .map(item => item.evento_id as string)
+  ))
+}
+
 export function calculateScoutDebt({
   scout,
   quote,
@@ -86,7 +101,14 @@ export function calculateScoutDebt({
   const quoteDebt = unpaidMonths.length * monthlyQuotaAmount
 
   const unpaidEventDetails = participations
-    .filter(item => item.ragazzo_id === scout.id && item.riscosso !== true && item.stato_presenza !== 'Assente' && events.some(event => event.id === item.evento_id))
+    .filter(item => {
+      const attendance = String(item.stato_presenza || '').trim().toUpperCase()
+      const isChargeableAttendance = attendance === 'PRESENTE' || attendance === 'PENDOLARE'
+      return item.ragazzo_id === scout.id
+        && item.riscosso !== true
+        && isChargeableAttendance
+        && events.some(event => event.id === item.evento_id)
+    })
     .map(item => {
       const event = events.find(candidate => candidate.id === item.evento_id)
       const eventFee = validAmount(event?.quota_standard)
