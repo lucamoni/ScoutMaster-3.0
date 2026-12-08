@@ -167,7 +167,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   }
   const removeDocumentCategory = (key: string) => {
     const category = categories.find(item => item.key === key)
-    if (!category) return
+    if (!category || category.system) return
     if (!confirm('Rimuovere questa categoria? I file già archiviati resteranno disponibili nell’Archivio Digitale.')) return
     void persistCategories(categories.filter(item => item.key !== key))
   }
@@ -815,11 +815,6 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                       <SelectValue placeholder="Seleziona Categoria Documento" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="foglio_privacy_firmato">Modulo Privacy AGESCI</SelectItem>
-                      <SelectItem value="partecipazione_ci">Autorizzazione Campo Invernale</SelectItem>
-                      <SelectItem value="scheda_medica_ci">Scheda Medica Campo Invernale</SelectItem>
-                      <SelectItem value="partecipazione_ce">Autorizzazione Campo Estivo</SelectItem>
-                      <SelectItem value="scheda_medica_ce">Scheda Medica Campo Estivo</SelectItem>
                       {categories.filter(category => category.active).map(category => <SelectItem key={category.key} value={category.key}>{category.label}</SelectItem>)}
                       <SelectItem value="Certificato Medico">Certificato Medico / Altro Documento</SelectItem>
                     </SelectContent>
