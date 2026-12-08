@@ -60,6 +60,7 @@ export default function CensimentoClient({
   const [paymentMethod, setPaymentMethod] = useState<'Contanti' | 'Bonifico' | 'Carta'>('Bonifico')
   const [paymentAmount, setPaymentAmount] = useState('')
   const [savingPayment, setSavingPayment] = useState(false)
+  const [paymentAlreadyRegistered, setPaymentAlreadyRegistered] = useState(false)
   const [censusReceipts, setCensusReceipts] = useState<ArchivedAnnualDocument[]>([])
 
   const supabase = createClient()
@@ -128,9 +129,10 @@ export default function CensimentoClient({
   const toggleQuotaPagata = async (id: string, current: boolean | null) => {
     const ragazzo = ragazzi.find(item => item.id === id)
     if (!ragazzo) return
-    if (!current) {
-      const existingReceipt = censusReceipts.find(file => file.ragazzo_id === id)
+    const existingReceipt = censusReceipts.find(file => file.ragazzo_id === id)
+    if (!current || (current && !existingReceipt)) {
       setPaymentTarget(ragazzo)
+      setPaymentAlreadyRegistered(Boolean(current))
       setPaymentAmount(String(existingReceipt?.importo_pagato ?? ragazzo.importo_censimento ?? numStandard))
       setPaymentFile(null)
       setPaymentMethod(existingReceipt?.metodo_pagamento === 'Contanti' || existingReceipt?.metodo_pagamento === 'Carta' ? existingReceipt.metodo_pagamento : 'Bonifico')
@@ -173,8 +175,8 @@ export default function CensimentoClient({
       const { error } = await annualBoyUpdate(paymentTarget.id, { quota_censimento: true, ricevuta_censimento: true, importo_censimento: amount }, currentYear, { method: effectiveMethod })
       if (error) throw new Error(error.message)
       setRagazzi(prev => prev.map(item => item.id === paymentTarget.id ? { ...item, quota_censimento: true, ricevuta_censimento: true, importo_censimento: amount } : item))
-      toast.success(`Censimento saldato e ricevuta archiviata per ${paymentTarget.nome}`)
-      setPaymentTarget(null); setPaymentFile(null)
+      toast.success(paymentAlreadyRegistered ? `Ricevuta censimento archiviata per ${paymentTarget.nome}` : `Censimento saldato e ricevuta archiviata per ${paymentTarget.nome}`)
+      setPaymentTarget(null); setPaymentFile(null); setPaymentAlreadyRegistered(false)
       router.refresh()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Impossibile registrare il pagamento e la ricevuta')
@@ -317,18 +319,18 @@ export default function CensimentoClient({
         </details>
       </div>
 
-      <Dialog open={!!paymentTarget} onOpenChange={open => { if (!open && !savingPayment) setPaymentTarget(null) }}>
+      <Dialog open={!!paymentTarget} onOpenChange={open => { if (!open && !savingPayment) { setPaymentTarget(null); setPaymentAlreadyRegistered(false) } }}>
         <DialogContent className="sm:max-w-[460px]">
           <DialogHeader>
-            <DialogTitle>Registra pagamento censimento</DialogTitle>
-            <DialogDescription>Per {paymentTarget?.nome} {paymentTarget?.cognome}. Il pagamento verrà inserito in Cassa secondo le impostazioni del censimento e la ricevuta sarà archiviata automaticamente.</DialogDescription>
+            <DialogTitle>{paymentAlreadyRegistered ? 'Completa ricevuta censimento' : 'Registra pagamento censimento'}</DialogTitle>
+            <DialogDescription>{paymentAlreadyRegistered ? `Il pagamento di ${paymentTarget?.nome} ${paymentTarget?.cognome} risulta già registrato. Carica la ricevuta mancante per completare Documenti e Privacy.` : `Per ${paymentTarget?.nome} ${paymentTarget?.cognome}. Il pagamento verrà inserito in Cassa secondo le impostazioni del censimento e la ricevuta sarà archiviata automaticamente.`}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1"><Label>Quota effettivamente pagata (€)</Label><Input type="number" min="0" step="0.01" value={paymentAmount} disabled={Boolean(censusReceipts.find(file => file.ragazzo_id === paymentTarget?.id)?.importo_pagato != null && !paymentFile)} onChange={event => setPaymentAmount(event.target.value)} /></div>
             <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={paymentMethod} disabled={Boolean(censusReceipts.find(file => file.ragazzo_id === paymentTarget?.id)?.metodo_pagamento && !paymentFile)} onValueChange={value => setPaymentMethod((value || 'Bonifico') as 'Contanti' | 'Bonifico' | 'Carta')}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Bonifico</SelectItem><SelectItem value="Carta">Carta</SelectItem></SelectContent></Select></div>
             <div className="space-y-1"><Label>Ricevuta / contabile (PDF o foto)</Label><Input type="file" accept="image/*,application/pdf" onChange={event => setPaymentFile(event.target.files?.[0] || null)} /></div>
           </div>
-          <DialogFooter><Button variant="outline" onClick={() => setPaymentTarget(null)} disabled={savingPayment}>Annulla</Button><Button onClick={confirmCensusPayment} disabled={savingPayment || (!paymentFile && !censusReceipts.some(file => file.ragazzo_id === paymentTarget?.id))}>{savingPayment ? 'Salvataggio…' : 'Registra pagamento'}</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={() => setPaymentTarget(null)} disabled={savingPayment}>Annulla</Button><Button onClick={confirmCensusPayment} disabled={savingPayment || (!paymentFile && !censusReceipts.some(file => file.ragazzo_id === paymentTarget?.id))}>{savingPayment ? 'Salvataggio…' : paymentAlreadyRegistered ? 'Archivia ricevuta' : 'Registra pagamento'}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
