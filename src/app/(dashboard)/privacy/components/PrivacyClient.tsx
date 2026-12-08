@@ -260,7 +260,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       reader.readAsDataURL(scannedFileObj)
     })
     await saveArchivedFileToDb({
-      id: crypto.randomUUID(), ragazzo_id: ragazzoId, ragazzo_nome: ragazzoNome,
+      id: selectedCategory === 'ricevuta_censimento' ? `census-${ragazzoId}` : crypto.randomUUID(), ragazzo_id: ragazzoId, ragazzo_nome: ragazzoNome,
       titolo_documento: `${tipoDocLabel} (${cleanFileNameToTitle(scannedFileObj.name)})`,
       tipo_documento: selectedCategory, file_name: scannedFileObj.name, file_url: base64Url,
       mime_type: scannedFileObj.type, created_at: new Date().toISOString(), ...extra
