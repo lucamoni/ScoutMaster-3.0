@@ -191,6 +191,8 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     currentValue: boolean | null
   ) => {
     const newValue = !currentValue
+    if (field === 'quota_censimento') { toast.info('Il pagamento del censimento si gestisce dalla sezione Censimento'); return }
+    if (field === 'ricevuta_censimento' && newValue) { toast.info('Per spuntare la ricevuta, carica il documento dall’Archivio Documenti'); return }
     setRagazzi(prev => prev.map(r => r.id === id ? { ...r, [field]: newValue } : r))
     const { error } = await annualBoyUpdate(id, { [field]: newValue } as Database['public']['Tables']['ragazzi']['Update'], currentYear)
     if (error) {
@@ -351,6 +353,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const handleApplyBulk = async () => {
     setIsApplyingBulk(true)
     try {
+      if (bulkField === 'quota_censimento' || bulkField === 'ricevuta_censimento') { toast.error('Le quote e le ricevute censimento si aggiornano dal flusso dedicato'); return }
       const targetRagazzi = ragazzi.filter(r => bulkSquadriglia === 'TUTTE' || r.pattuglia === bulkSquadriglia)
       const targetIds = targetRagazzi.map(r => r.id)
 
@@ -393,7 +396,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
 
   const renderCell = (r: Ragazzo, field: PrivacyField) => {
     const value = r[field] as boolean | null
-    const hasFile = hasArchivedFile(r.id, field)
+    const hasFile = field === 'quota_censimento' ? hasArchivedFile(r.id, 'ricevuta_censimento') : hasArchivedFile(r.id, field)
 
     return (
       <button 
@@ -951,8 +954,6 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                   <SelectItem value="scheda_medica_ci">Scheda Medica Campo Invernale</SelectItem>
                   <SelectItem value="partecipazione_ce">Autorizzazione Campo Estivo</SelectItem>
                   <SelectItem value="scheda_medica_ce">Scheda Medica Campo Estivo</SelectItem>
-                  <SelectItem value="quota_censimento">Quota Censimento Pagata</SelectItem>
-                  <SelectItem value="ricevuta_censimento">Ricevuta Censimento Consegnata</SelectItem>
                 </SelectContent>
               </Select>
             </div>
