@@ -510,7 +510,11 @@ export default function SaldaOraClient({
           { quota_censimento: wasCensusPaid } as Database['public']['Tables']['ragazzi']['Update'],
           currentYear,
           wasCensusPaid ? {
-            method: previousCensusMovement?.metodo || undefined,
+            method: previousCensusMovement?.metodo === 'Contanti'
+              || previousCensusMovement?.metodo === 'Bonifico'
+              || previousCensusMovement?.metodo === 'Carta'
+              ? previousCensusMovement.metodo
+              : undefined,
             date: previousCensusMovement?.data || undefined
           } : undefined
         )
