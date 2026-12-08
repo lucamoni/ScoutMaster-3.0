@@ -128,7 +128,7 @@ export default function SaldaOraClient({
     ragazzoId: string,
     eventoId: string,
     riscosso: boolean,
-    metodo?: 'Contanti' | 'Bonifico'
+    metodo?: string
   ) => {
     const response = await fetch('/api/uscite/sync', {
       method: 'POST',
@@ -163,7 +163,7 @@ export default function SaldaOraClient({
     quotaId: string,
     month: QuotaMonth,
     paid: boolean,
-    metodo?: 'Contanti' | 'Bonifico'
+    metodo?: string
   ) => {
     if (!paid) {
       const { error } = await supabase
