@@ -31,6 +31,9 @@ async function write(request: Request, create: boolean) {
         source_id: auditBoyId,
         operation: 'SYNC',
         ragazzo_id: auditBoyId,
+        paid_after: auditAfterState.quota_censimento ?? null,
+        amount_after: auditAfterState.importo_censimento ?? null,
+        method_after: auditAfterState.metodo ?? null,
         outcome,
         error_message: errorMessage || null,
         after_data: { anno_scout: auditYear, ...auditAfterState }
@@ -59,6 +62,8 @@ async function write(request: Request, create: boolean) {
       ? input.changes as Record<string, unknown>
       : {}
     censusPaymentTouched = Object.prototype.hasOwnProperty.call(changes, 'quota_censimento') || input.census !== undefined
+    auditBoyId = create ? null : input.id
+    auditYear = year
     const data=await writeAnnualBoy(year,create?null:input.id,changes,input.census as AnnualCensus|undefined)
     auditBoyId = create ? data.id : input.id
     auditYear = year
