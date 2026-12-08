@@ -385,7 +385,7 @@ export default function UsciteClient({
           riscosso: field === 'riscosso' ? (value as boolean) : undefined,
           metodoPagamento: field === 'metodo_pagamento' ? (value as string) : (field === 'riscosso' && value === true && savedReceipt?.metodo_pagamento ? savedReceipt.metodo_pagamento : undefined),
           quotaDovuta: field === 'quota_dovuta' ? (value as number | null) : (field === 'riscosso' && value === true && savedReceipt?.importo_pagato != null ? savedReceipt.importo_pagato : undefined),
-          aggiornaMetodoEvento: field === 'riscosso' && value === true ? false : undefined
+          aggiornaMetodoEvento: field === 'riscosso' && value === true || field === 'metodo_pagamento' ? false : undefined
         })
       })
 
@@ -474,6 +474,7 @@ export default function UsciteClient({
     // 2. Chiamata server atomica per ogni evento
     try {
       for (const eId of eventiIds) {
+        const ev = eventi.find(e => e.id === eId)
         const res = await fetch('/api/uscite/sync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
