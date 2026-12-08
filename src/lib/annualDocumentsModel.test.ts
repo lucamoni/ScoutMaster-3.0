@@ -66,7 +66,7 @@ it('rejects a camp receipt associated with the wrong event type', () => {
     year: '2026-2027',
     kind: 'file',
     item: { ...file, id: `camp-${eventId}-${boyId}`, tipo_documento: 'ricevuta_pagamento_ci', evento_id: eventId, tipo_evento: 'CE' },
-  })).toThrow('tipo di campo')
+  })).toThrow('evento corretto')
 })
 
 it('accepts card as a census receipt payment method', () => {
