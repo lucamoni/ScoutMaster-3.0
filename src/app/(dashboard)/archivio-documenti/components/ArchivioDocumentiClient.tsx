@@ -35,6 +35,7 @@ import { LegacyDocuments } from '@/components/documents/LegacyDocuments'
 import { Database } from '@/types/database.types'
 
 type Ragazzo = Database['public']['Tables']['ragazzi']['Row']
+type Evento = Database['public']['Tables']['eventi']['Row']
 type PrivacyField = 'foglio_privacy_firmato' | 'partecipazione_ci' | 'scheda_medica_ci' | 'partecipazione_ce' | 'scheda_medica_ce' | 'quota_censimento' | 'ricevuta_censimento'
 
 interface ArchivedDocumentFile {
@@ -47,9 +48,13 @@ interface ArchivedDocumentFile {
   file_url: string
   mime_type: string
   created_at: string
+  evento_id?: string | null
+  tipo_evento?: 'CI' | 'CE' | null
+  importo_pagato?: number | null
+  metodo_pagamento?: 'Contanti' | 'Bonifico' | null
 }
 
-export function ArchivioDocumentiClient({ initialRagazzi, currentYear }: { initialRagazzi: Ragazzo[]; currentYear: string }) {
+export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEventi = [] }: { initialRagazzi: Ragazzo[]; currentYear: string; initialEventi?: Evento[] }) {
   const [ragazzi, setRagazzi] = useState<Ragazzo[]>(initialRagazzi)
   const [archivedFiles, setArchivedFiles] = useState<ArchivedDocumentFile[]>([])
   const [legacyFiles, setLegacyFiles] = useState<ArchivedDocumentFile[]>([])
@@ -67,6 +72,13 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear }: { initi
   const [uploadTitolo, setUploadTitolo] = useState('')
   const [uploadTipoDoc, setUploadTipoDoc] = useState('foglio_privacy_firmato')
   const [isUploading, setIsUploading] = useState(false)
+  const [uploadEventoId, setUploadEventoId] = useState('')
+  const [uploadImporto, setUploadImporto] = useState('')
+  const [uploadMetodo, setUploadMetodo] = useState<'Contanti' | 'Bonifico'>('Bonifico')
+  const isCensusReceipt = uploadTipoDoc === 'ricevuta_censimento'
+  const isEventReceipt = uploadTipoDoc === 'ricevuta_pagamento_ci' || uploadTipoDoc === 'ricevuta_pagamento_ce'
+  const selectedEvent = initialEventi.find(event => event.id === uploadEventoId)
+  const eventTypeForReceipt = uploadTipoDoc === 'ricevuta_pagamento_ci' ? 'CI' : uploadTipoDoc === 'ricevuta_pagamento_ce' ? 'CE' : null
 
   useEffect(() => { setRagazzi(initialRagazzi) }, [initialRagazzi])
   useEffect(() => {
@@ -93,6 +105,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear }: { initi
 
   const handleFileSelection = (file: File) => {
     setSelectedFileObj(file)
+    if (!uploadImporto.trim() && targetScoutForUpload) setUploadImporto('')
     if (!uploadTitolo.trim()) {
       setUploadTitolo(cleanFileNameToTitle(file.name))
     }
@@ -119,30 +132,47 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear }: { initi
       })
       const finalTitle = uploadTitolo.trim() || cleanFileNameToTitle(file.name)
 
+      const amount = uploadImporto.trim() === '' ? null : Number(uploadImporto)
+      if ((isCensusReceipt || isEventReceipt) && (amount === null || !Number.isFinite(amount) || amount < 0)) throw new Error('Inserisci l’importo effettivamente pagato')
+      if (isEventReceipt && (!selectedEvent || selectedEvent.tipo_evento?.toUpperCase() !== eventTypeForReceipt)) throw new Error('Seleziona un evento del tipo di campo corretto')
       const newArchivedItem: ArchivedDocumentFile = {
-          id: crypto.randomUUID(),
-          ragazzo_id: targetScoutForUpload.id,
+          id: crypto.randomUUID(), ragazzo_id: targetScoutForUpload.id,
           ragazzo_nome: `${targetScoutForUpload.nome} ${targetScoutForUpload.cognome}`,
-          titolo_documento: finalTitle,
-          tipo_documento: uploadTipoDoc,
-          file_name: file.name,
-          file_url: base64Url,
-          mime_type: file.type,
-          created_at: new Date().toISOString()
+          titolo_documento: finalTitle, tipo_documento: uploadTipoDoc,
+          file_name: file.name, file_url: base64Url, mime_type: file.type,
+          created_at: new Date().toISOString(),
+          ...(isEventReceipt && selectedEvent ? { evento_id: selectedEvent.id, tipo_evento: eventTypeForReceipt!, importo_pagato: amount, metodo_pagamento: uploadMetodo } : {}),
+          ...(isCensusReceipt ? { importo_pagato: amount, metodo_pagamento: uploadMetodo } : {})
       }
 
       await saveArchivedFileToDb(newArchivedItem)
-
-      if (uploadTipoDoc in targetScoutForUpload) {
-        const field = uploadTipoDoc as PrivacyField
-        const { error } = await annualBoyUpdate(targetScoutForUpload.id, { [field]: true }, currentYear)
-        if (error) throw error
+      try {
+        if (isCensusReceipt) {
+          const { error } = await annualBoyUpdate(targetScoutForUpload.id, { quota_censimento: true, ricevuta_censimento: true, importo_censimento: amount }, currentYear, { method: uploadMetodo })
+          if (error) throw new Error(error.message)
+          setRagazzi(previous => previous.map(person => person.id === targetScoutForUpload.id ? { ...person, quota_censimento: true, ricevuta_censimento: true, importo_censimento: amount } : person))
+        } else if (isEventReceipt && selectedEvent) {
+          const response = await fetch('/api/uscite/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ragazziIds: [targetScoutForUpload.id], eventoId: selectedEvent.id, riscosso: true, metodoPagamento: uploadMetodo, quotaDovuta: amount }) })
+          const result = await response.json()
+          if (!response.ok || !result.success) throw new Error(result.error || 'Pagamento del campo non aggiornato in Cassa')
+        } else if (uploadTipoDoc in targetScoutForUpload) {
+          const field = uploadTipoDoc as PrivacyField
+          const { error } = await annualBoyUpdate(targetScoutForUpload.id, { [field]: true }, currentYear)
+          if (error) throw new Error(error.message)
+          setRagazzi(previous => previous.map(person => person.id === targetScoutForUpload.id ? { ...person, [field]: true } : person))
+        }
+      } catch (syncError) {
+        await deleteAnnualDocument(currentYear, 'file', newArchivedItem.id)
+        setArchivedFiles(previous => previous.filter(item => item.id !== newArchivedItem.id))
+        throw syncError
       }
 
-      toast.success(`Documento salvato ed AUTOMATICAMENTE SPUNTATO per ${targetScoutForUpload.nome}!`)
+      toast.success(`Documento salvato e pagamento sincronizzato per ${targetScoutForUpload.nome}!`)
       setIsUploadOpen(false)
       setSelectedFileObj(null)
       setUploadTitolo('')
+      setUploadImporto('')
+      setUploadEventoId('')
     } catch {
       toast.error('Impossibile salvare il documento')
     } finally {
@@ -381,10 +411,19 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear }: { initi
                   <SelectItem value="scheda_medica_ci">Scheda Medica Campo Invernale</SelectItem>
                   <SelectItem value="scheda_medica_ce">Scheda Medica Campo Estivo</SelectItem>
                   <SelectItem value="ricevuta_censimento">Ricevuta Censimento</SelectItem>
+                  <SelectItem value="ricevuta_pagamento_ci">Ricevuta Pagamento Campo Invernale</SelectItem>
+                  <SelectItem value="ricevuta_pagamento_ce">Ricevuta Pagamento Campo Estivo</SelectItem>
                   <SelectItem value="Certificato Medico">Certificato Medico / Agonistico</SelectItem>
                 </SelectContent>
               </Select>
             </div>
+
+            {(isCensusReceipt || isEventReceipt) && <div className="grid grid-cols-2 gap-3">
+              {isEventReceipt && <div className="col-span-2 space-y-1"><Label>Evento</Label><Select value={uploadEventoId} onValueChange={value => setUploadEventoId(value || '')}><SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Seleziona il campo" /></SelectTrigger><SelectContent>{initialEventi.filter(event => event.tipo_evento?.toUpperCase() === eventTypeForReceipt).map(event => <SelectItem key={event.id} value={event.id}>{event.nome_evento}</SelectItem>)}</SelectContent></Select></div>}
+              <div className="space-y-1"><Label>Quota pagata (€)</Label><Input type="number" min="0" step="0.01" value={uploadImporto} onChange={event => setUploadImporto(event.target.value)} className="h-9" placeholder="Importo effettivo" /></div>
+              <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={uploadMetodo} onValueChange={value => setUploadMetodo((value || 'Bonifico') as 'Contanti' | 'Bonifico')}><SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Bonifico</SelectItem></SelectContent></Select></div>
+              <p className="col-span-2 text-[11px] text-muted-foreground">Il pagamento verrà registrato una sola volta nella Cassa Reparto e collegato al ragazzo{isEventReceipt ? ' e all’evento selezionato' : ''}.</p>
+            </div>}
 
             <div className="border-2 border-dashed border-purple-200 rounded-xl p-6 text-center hover:border-purple-500 transition-colors bg-purple-50/50">
               {selectedFileObj ? (
