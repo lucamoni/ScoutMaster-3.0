@@ -11,7 +11,9 @@ import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
 import { TableRow, TableCell } from '@/components/ui/table'
 import { Settings2, Plus, Pencil, Trash2, CheckCheck, XCircle, CheckCircle2, Wallet } from 'lucide-react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog'
+import { loadAnnualDocuments, saveAnnualDocument } from '@/lib/annualDocuments'
+import type { ArchivedAnnualDocument } from '@/lib/annualDocumentsModel'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useRouter } from 'next/navigation'
@@ -40,6 +42,10 @@ export default function UsciteClient({
   const [partecipazioni, setPartecipazioni] = useState<Partecipazione[]>(initialPartecipazioni)
   const [filtroPattuglia, setFiltroPattuglia] = useState<string>('Tutte')
   const [isBulkLoading, setIsBulkLoading] = useState(false)
+  const [archivedReceipts, setArchivedReceipts] = useState<ArchivedAnnualDocument[]>([])
+  const [receiptTarget, setReceiptTarget] = useState<{ boy: Ragazzo; event: Evento; amount: string; method: 'Contanti' | 'Bonifico' } | null>(null)
+  const [receiptFile, setReceiptFile] = useState<File | null>(null)
+  const [savingReceipt, setSavingReceipt] = useState(false)
   
   const [isEventiOpen, setIsEventiOpen] = useState(false)
   const [editingEvento, setEditingEvento] = useState<Evento | null>(null)
@@ -52,6 +58,52 @@ export default function UsciteClient({
   })
 
   const supabase = createClient()
+
+  useEffect(() => {
+    let active = true
+    loadAnnualDocuments(currentYear).then(data => { if (active) setArchivedReceipts(data.archivedFiles) }).catch(error => console.error('Ricevute eventi non caricate:', error))
+    return () => { active = false }
+  }, [currentYear])
+
+  const hasEventReceipt = (boyId: string, event: Evento) => archivedReceipts.some(file => file.ragazzo_id === boyId && file.evento_id === event.id && file.tipo_documento === `ricevuta_pagamento_${(event.tipo_evento || '').toLowerCase()}`)
+
+  const confirmEventReceiptAndPay = async () => {
+    if (!receiptTarget || !receiptFile) { toast.error('Carica la ricevuta del pagamento'); return }
+    const amount = Number(receiptTarget.amount)
+    if (!Number.isFinite(amount) || amount < 0) { toast.error('Inserisci una quota valida'); return }
+    if (!receiptFile.size || receiptFile.size > 3 * 1024 * 1024) { toast.error('La ricevuta deve essere inferiore a 3 MB'); return }
+    setSavingReceipt(true)
+    try {
+      const fileUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('File non leggibile'))
+        reader.onerror = () => reject(new Error('File non leggibile'))
+        reader.readAsDataURL(receiptFile)
+      })
+      const type = (receiptTarget.event.tipo_evento || '').toUpperCase() as 'CI' | 'CE'
+      const item: ArchivedAnnualDocument = {
+        id: `camp-${receiptTarget.event.id}-${receiptTarget.boy.id}`,
+        ragazzo_id: receiptTarget.boy.id, ragazzo_nome: `${receiptTarget.boy.nome} ${receiptTarget.boy.cognome}`,
+        titolo_documento: `Ricevuta ${type === 'CI' ? 'Campo Invernale' : 'Campo Estivo'} - ${receiptTarget.event.nome_evento}`,
+        tipo_documento: `ricevuta_pagamento_${type.toLowerCase()}`,
+        file_name: receiptFile.name, file_url: fileUrl, mime_type: receiptFile.type,
+        created_at: new Date().toISOString(), evento_id: receiptTarget.event.id,
+        tipo_evento: type, importo_pagato: amount, metodo_pagamento: receiptTarget.method
+      }
+      await saveAnnualDocument(currentYear, 'file', item)
+      setArchivedReceipts(prev => [item, ...prev.filter(file => file.id !== item.id)])
+      const response = await fetch('/api/uscite/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ragazziIds: [receiptTarget.boy.id], eventoId: receiptTarget.event.id, riscosso: true, metodoPagamento: receiptTarget.method, quotaDovuta: amount, aggiornaMetodoEvento: false }) })
+      const result = await response.json()
+      if (!response.ok || !result.success) throw new Error(result.error || 'Pagamento non registrato in Cassa')
+      const updated = result.updatedPartecipazioni?.[0] as Partecipazione | undefined
+      if (updated) setPartecipazioni(prev => [...prev.filter(p => !(p.ragazzo_id === updated.ragazzo_id && p.evento_id === updated.evento_id)), updated])
+      toast.success('Ricevuta archiviata e pagamento registrato nella Cassa Reparto')
+      setReceiptTarget(null); setReceiptFile(null)
+      router.refresh()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Impossibile completare il pagamento')
+    } finally { setSavingReceipt(false) }
+  }
 
   // Subiscrizione Supabase Realtime in tempo reale per Eventi e Partecipazioni
   useEffect(() => {
@@ -291,11 +343,19 @@ export default function UsciteClient({
   const updatePartecipazione = async (ragazzoId: string, eventoId: string, field: keyof Partecipazione, value: string | boolean | number | null) => {
     const existing = partecipazioni.find(p => p.ragazzo_id === ragazzoId && p.evento_id === eventoId)
     const evento = eventi.find(e => e.id === eventoId)
+    if (field === 'riscosso' && value === true && evento && ['CI', 'CE'].includes((evento.tipo_evento || '').toUpperCase()) && !hasEventReceipt(ragazzoId, evento)) {
+      const boy = ragazzi.find(item => item.id === ragazzoId)
+      if (!boy) return
+      setReceiptTarget({ boy, event: evento, amount: String(existing?.quota_dovuta ?? evento.quota_standard ?? 0), method: toCanonicalMetodo(existing?.metodo_pagamento || evento.metodo_pagamento) === 'Contanti' ? 'Contanti' : 'Bonifico' })
+      setReceiptFile(null)
+      return
+    }
     
     const newStato = field === 'stato_presenza' ? (value as string) : (existing?.stato_presenza || 'Assente')
     const newRiscosso = field === 'riscosso' ? (value as boolean) : (existing?.riscosso || false)
-    const newMetodo = field === 'metodo_pagamento' ? toCanonicalMetodo(value as string) : toCanonicalMetodo(existing?.metodo_pagamento || evento?.metodo_pagamento)
-    const newQuota = field === 'quota_dovuta' ? (value as number | null) : (existing?.quota_dovuta ?? null)
+    const savedReceipt = archivedReceipts.find(file => file.ragazzo_id === ragazzoId && file.evento_id === eventoId)
+    const newMetodo = field === 'metodo_pagamento' ? toCanonicalMetodo(value as string) : (field === 'riscosso' && value === true && savedReceipt?.metodo_pagamento ? savedReceipt.metodo_pagamento : toCanonicalMetodo(existing?.metodo_pagamento || evento?.metodo_pagamento))
+    const newQuota = field === 'quota_dovuta' ? (value as number | null) : (field === 'riscosso' && value === true && savedReceipt?.importo_pagato != null ? savedReceipt.importo_pagato : (existing?.quota_dovuta ?? null))
 
     const payloadState: Partecipazione = {
       id: existing?.id || 'temp-' + ragazzoId + '-' + eventoId,
@@ -323,8 +383,9 @@ export default function UsciteClient({
           eventoId,
           statoPresenza: field === 'stato_presenza' ? (value as string) : undefined,
           riscosso: field === 'riscosso' ? (value as boolean) : undefined,
-          metodoPagamento: field === 'metodo_pagamento' ? (value as string) : undefined,
-          quotaDovuta: field === 'quota_dovuta' ? (value as number | null) : undefined
+          metodoPagamento: field === 'metodo_pagamento' ? (value as string) : (field === 'riscosso' && value === true && savedReceipt?.metodo_pagamento ? savedReceipt.metodo_pagamento : undefined),
+          quotaDovuta: field === 'quota_dovuta' ? (value as number | null) : (field === 'riscosso' && value === true && savedReceipt?.importo_pagato != null ? savedReceipt.importo_pagato : undefined),
+          aggiornaMetodoEvento: field === 'riscosso' && value === true ? false : undefined
         })
       })
 
@@ -356,6 +417,14 @@ export default function UsciteClient({
     riscosso?: boolean,
     metodoPagamento?: 'Contanti' | 'Bonifico'
   }) => {
+    if (riscosso === true) {
+      const needsReceipt = eventiIds.flatMap(eventId => {
+        const event = eventi.find(item => item.id === eventId)
+        if (!event || !['CI', 'CE'].includes((event.tipo_evento || '').toUpperCase())) return []
+        return ragazziIds.filter(boyId => !hasEventReceipt(boyId, event)).map(boyId => `${boyId}-${event.nome_evento}`)
+      })
+      if (needsReceipt.length) { toast.error('Per registrare i pagamenti CI/CE carica prima la ricevuta per ogni ragazzo dalla sua casella.'); return }
+    }
     setIsBulkLoading(true)
 
     // 1. Optimistic Update nella UI in tempo reale
@@ -983,6 +1052,20 @@ export default function UsciteClient({
           )
         })}
       </div>
+      <Dialog open={!!receiptTarget} onOpenChange={open => { if (!open && !savingReceipt) setReceiptTarget(null) }}>
+        <DialogContent className="sm:max-w-[460px]">
+          <DialogHeader>
+            <DialogTitle>Carica ricevuta del campo</DialogTitle>
+            <DialogDescription>Per {receiptTarget?.boy.nome} {receiptTarget?.boy.cognome} · {receiptTarget?.event.nome_evento}. Il pagamento sarà registrato una sola volta nella Cassa Reparto.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1"><Label>Quota effettivamente pagata (€)</Label><Input type="number" min="0" step="0.01" value={receiptTarget?.amount || ''} onChange={event => setReceiptTarget(prev => prev ? { ...prev, amount: event.target.value } : prev)} /></div>
+            <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={receiptTarget?.method || 'Bonifico'} onValueChange={value => setReceiptTarget(prev => prev ? { ...prev, method: (value || 'Bonifico') as 'Contanti' | 'Bonifico' } : prev)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Bonifico</SelectItem></SelectContent></Select></div>
+            <div className="space-y-1"><Label>Ricevuta / contabile (PDF o foto)</Label><Input type="file" accept="image/*,application/pdf" onChange={event => setReceiptFile(event.target.files?.[0] || null)} /></div>
+          </div>
+          <DialogFooter><Button variant="outline" onClick={() => setReceiptTarget(null)} disabled={savingReceipt}>Annulla</Button><Button onClick={confirmEventReceiptAndPay} disabled={savingReceipt || !receiptFile}>{savingReceipt ? 'Salvataggio…' : 'Registra pagamento e ricevuta'}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

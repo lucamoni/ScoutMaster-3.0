@@ -65,6 +65,10 @@ interface ArchivedDocumentFile {
   file_url: string
   mime_type: string
   created_at: string
+  importo_pagato?: number | null
+  metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta' | null
+  evento_id?: string | null
+  tipo_evento?: 'CI' | 'CE' | null
 }
 
 export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazzi: Ragazzo[]; currentYear: string }) {
@@ -94,6 +98,8 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const [selectedCategory, setSelectedCategory] = useState<string>('foglio_privacy_firmato')
   const [shouldUpdateAnagrafica, setShouldUpdateAnagrafica] = useState<boolean>(true)
   const [scannedFileObj, setScannedFileObj] = useState<File | null>(null)
+  const [censusReceiptAmount, setCensusReceiptAmount] = useState('')
+  const [censusReceiptMethod, setCensusReceiptMethod] = useState<'Contanti' | 'Bonifico' | 'Carta'>('Bonifico')
 
   // Stato per Azione di Gruppo / Squadriglia
   const [isBulkOpen, setIsBulkOpen] = useState(false)
@@ -173,8 +179,14 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const handleDeleteArchivedFile = async (fileId: string) => {
     if (!confirm('Eliminare questo documento dall’archivio dell’anno selezionato?')) return
     try {
+      const archived = archivedFiles.find(file => file.id === fileId)
       await deleteAnnualDocument(currentYear, 'file', fileId)
       setArchivedFiles(previous => previous.filter(file => file.id !== fileId))
+      if (archived?.tipo_documento === 'ricevuta_censimento') {
+        const { error } = await annualBoyUpdate(archived.ragazzo_id, { ricevuta_censimento: false }, currentYear)
+        if (error) toast.warning('Documento eliminato, ma la flag censimento non è stata aggiornata')
+        else setRagazzi(previous => previous.map(person => person.id === archived.ragazzo_id ? { ...person, ricevuta_censimento: false } : person))
+      }
       toast.success('File rimosso dall’archivio')
     } catch { toast.error('File non eliminato') }
   }
@@ -185,6 +197,8 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     currentValue: boolean | null
   ) => {
     const newValue = !currentValue
+    if (field === 'quota_censimento') { toast.info('Il pagamento del censimento si gestisce dalla sezione Censimento'); return }
+    if (field === 'ricevuta_censimento') { toast.info('La flag della ricevuta si aggiorna automaticamente quando carichi o elimini il documento'); return }
     setRagazzi(prev => prev.map(r => r.id === id ? { ...r, [field]: newValue } : r))
     const { error } = await annualBoyUpdate(id, { [field]: newValue } as Database['public']['Tables']['ragazzi']['Update'], currentYear)
     if (error) {
@@ -242,7 +256,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     }
   }
 
-  const autoArchiveScannedFile = async (ragazzoId: string, ragazzoNome: string, tipoDocLabel: string) => {
+  const autoArchiveScannedFile = async (ragazzoId: string, ragazzoNome: string, tipoDocLabel: string, extra: { importo_pagato?: number; metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta' } = {}) => {
     if (!scannedFileObj) return
     if (!scannedFileObj.size || scannedFileObj.size > 3 * 1024 * 1024) throw new Error('Il documento deve avere una dimensione massima di 3 MB')
     const base64Url = await new Promise<string>((resolve, reject) => {
@@ -252,10 +266,10 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       reader.readAsDataURL(scannedFileObj)
     })
     await saveArchivedFileToDb({
-      id: crypto.randomUUID(), ragazzo_id: ragazzoId, ragazzo_nome: ragazzoNome,
+      id: selectedCategory === 'ricevuta_censimento' ? `census-${ragazzoId}` : crypto.randomUUID(), ragazzo_id: ragazzoId, ragazzo_nome: ragazzoNome,
       titolo_documento: `${tipoDocLabel} (${cleanFileNameToTitle(scannedFileObj.name)})`,
       tipo_documento: selectedCategory, file_name: scannedFileObj.name, file_url: base64Url,
-      mime_type: scannedFileObj.type, created_at: new Date().toISOString()
+      mime_type: scannedFileObj.type, created_at: new Date().toISOString(), ...extra
     })
   }
 
@@ -266,6 +280,9 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     const ext = scanResult.extracted
 
     const updatePayload: RagazzoUpdate = {}
+    const censusAmount = Number(censusReceiptAmount)
+    if (selectedCategory === 'ricevuta_censimento' && (!censusReceiptAmount.trim() || !Number.isFinite(censusAmount) || censusAmount < 0)) { toast.error('Inserisci l’importo effettivamente pagato per il censimento'); return }
+    if (selectedCategory === 'ricevuta_censimento') { updatePayload.quota_censimento = true; updatePayload.importo_censimento = censusAmount; updatePayload.ricevuta_censimento = true }
 
     // Imposta la spunta per la categoria scelta dall'utente nella tendina
     const privacyField = selectedCategory as PrivacyField
@@ -286,8 +303,8 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     }
 
     try {
-      await autoArchiveScannedFile(scout.id, `${scout.nome} ${scout.cognome}`, getCategoryLabel(selectedCategory))
-      const { error } = await annualBoyUpdate(scout.id, updatePayload, currentYear)
+      await autoArchiveScannedFile(scout.id, `${scout.nome} ${scout.cognome}`, getCategoryLabel(selectedCategory), selectedCategory === 'ricevuta_censimento' ? { importo_pagato: censusAmount, metodo_pagamento: censusReceiptMethod } : {})
+      const { error } = await annualBoyUpdate(scout.id, updatePayload, currentYear, selectedCategory === 'ricevuta_censimento' ? { method: censusReceiptMethod } : undefined)
       if (error) throw error
 
       toast.success(`Documento per ${scout.nome} ${scout.cognome} salvato in "${getCategoryLabel(selectedCategory)}" ed anagrafica aggiornata!`)
@@ -295,6 +312,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       setIsAiUploadOpen(false)
       setScanResult(null)
       setScannedFileObj(null)
+      setCensusReceiptAmount('')
     } catch (err: any) {
       toast.error(err.message || 'Impossibile salvare il documento')
     }
@@ -302,6 +320,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
 
   const handleConfirmNewScoutFromOcr = async () => {
     if (!scanResult || !scanResult.extracted) return
+    if (selectedCategory === 'ricevuta_censimento') { toast.error('Prima crea il ragazzo, poi registra il censimento dalla sezione Censimento con la relativa ricevuta'); return }
     const ext = scanResult.extracted
 
     try {
@@ -341,6 +360,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const handleApplyBulk = async () => {
     setIsApplyingBulk(true)
     try {
+      if (bulkField === 'quota_censimento' || bulkField === 'ricevuta_censimento') { toast.error('Le quote e le ricevute censimento si aggiornano dal flusso dedicato'); return }
       const targetRagazzi = ragazzi.filter(r => bulkSquadriglia === 'TUTTE' || r.pattuglia === bulkSquadriglia)
       const targetIds = targetRagazzi.map(r => r.id)
 
@@ -383,7 +403,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
 
   const renderCell = (r: Ragazzo, field: PrivacyField) => {
     const value = r[field] as boolean | null
-    const hasFile = hasArchivedFile(r.id, field)
+    const hasFile = field === 'quota_censimento' ? hasArchivedFile(r.id, 'ricevuta_censimento') : hasArchivedFile(r.id, field)
 
     return (
       <button 
@@ -416,6 +436,13 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
         )}
       </button>
     )
+  }
+
+  const renderEventReceiptCell = (r: Ragazzo, tipoEvento: 'CI' | 'CE') => {
+    const files = archivedFiles.filter(file => file.ragazzo_id === r.id && file.tipo_evento === tipoEvento && file.tipo_documento === `ricevuta_pagamento_${tipoEvento.toLowerCase()}`)
+    return <div className={cn('min-h-[44px] flex flex-col items-center justify-center text-xs font-semibold', files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50/60 text-rose-400')} title={files.length ? `${files.length} ricevuta/e del campo archiviate` : 'Ricevuta del campo non caricata'}>
+      {files.length ? <><Check className="h-5 w-5" /><span className="text-[9px]">{files.length} file</span></> : <X className="h-5 w-5 opacity-60" />}
+    </div>
   }
 
   const filteredRagazzi = ragazzi.filter(r => {
@@ -552,7 +579,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       <div className="rounded-xl border border-slate-200/90 bg-white shadow-2xs overflow-hidden">
         <p className="border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-600 xl:hidden">Scorri verso destra per vedere tutti i documenti e le azioni. Il nome resta sempre visibile.</p>
         <div className="overflow-x-auto overscroll-x-contain">
-          <table className="w-full min-w-[1120px] border-separate border-spacing-0 text-sm text-left">
+          <table className="w-full min-w-[1300px] border-separate border-spacing-0 text-sm text-left">
             <thead className="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200/80">
               <tr>
                 <th className="sticky left-0 z-20 w-36 min-w-36 max-w-36 bg-slate-50 px-3 py-3 border-r border-slate-200/80 shadow-[2px_0_4px_-2px_rgba(15,23,42,0.15)] md:w-48 md:min-w-48 md:max-w-48">Esploratore / Guida</th>
@@ -562,7 +589,9 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                 <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Part. CE</th>
                 <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Medica CE</th>
                 <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Quota Cens.</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta</th>
+                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta Cens.</th>
+                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta CI</th>
+                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta CE</th>
                 <th className="px-3 py-3 border-r border-slate-200/80">Documenti Specifici / Caricamento AI Singolo</th>
                 <th className="px-3 py-3 text-center w-16">WA</th>
               </tr>
@@ -586,6 +615,8 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                     <td className="p-0">{renderCell(r, 'scheda_medica_ce')}</td>
                     <td className="p-0">{renderCell(r, 'quota_censimento')}</td>
                     <td className="p-0">{renderCell(r, 'ricevuta_censimento')}</td>
+                    <td className="p-0">{renderEventReceiptCell(r, 'CI')}</td>
+                    <td className="p-0">{renderEventReceiptCell(r, 'CE')}</td>
 
                     {/* Colonna Documenti Personalizzati & Azioni Caricamento AI per Persona */}
                     <td className="min-w-64 px-3 py-2 border-r border-slate-100">
@@ -722,7 +753,6 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                       <SelectItem value="scheda_medica_ci">Scheda Medica Campo Invernale</SelectItem>
                       <SelectItem value="partecipazione_ce">Autorizzazione Campo Estivo</SelectItem>
                       <SelectItem value="scheda_medica_ce">Scheda Medica Campo Estivo</SelectItem>
-                      <SelectItem value="quota_censimento">Quota Censimento</SelectItem>
                       <SelectItem value="ricevuta_censimento">Ricevuta Censimento</SelectItem>
                       <SelectItem value="Certificato Medico">Certificato Medico / Altro Documento</SelectItem>
                     </SelectContent>
@@ -730,6 +760,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                   <div className="text-[11px] text-purple-700 mt-1">
                     Il file verrà archiviato e la spunta per <strong>"{getCategoryLabel(selectedCategory)}"</strong> verrà impostata su Consegnato (✅).
                   </div>
+                  {selectedCategory === 'ricevuta_censimento' && <div className="grid grid-cols-2 gap-2 pt-2"><div className="space-y-1"><Label>Quota pagata (€)</Label><Input type="number" min="0" step="0.01" value={censusReceiptAmount} onChange={event => setCensusReceiptAmount(event.target.value)} className="h-9 bg-white" /></div><div className="space-y-1"><Label>Metodo</Label><Select value={censusReceiptMethod} onValueChange={value => setCensusReceiptMethod((value || 'Bonifico') as 'Contanti' | 'Bonifico' | 'Carta')}><SelectTrigger className="h-9 bg-white"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Bonifico</SelectItem><SelectItem value="Carta">Carta</SelectItem></SelectContent></Select></div></div>}
                 </div>
 
                 {/* SPECCHIETTO ESITO ANAGRAFICA E DATI RILEVATI DALL'IA */}
@@ -929,8 +960,6 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                   <SelectItem value="scheda_medica_ci">Scheda Medica Campo Invernale</SelectItem>
                   <SelectItem value="partecipazione_ce">Autorizzazione Campo Estivo</SelectItem>
                   <SelectItem value="scheda_medica_ce">Scheda Medica Campo Estivo</SelectItem>
-                  <SelectItem value="quota_censimento">Quota Censimento Pagata</SelectItem>
-                  <SelectItem value="ricevuta_censimento">Ricevuta Censimento Consegnata</SelectItem>
                 </SelectContent>
               </Select>
             </div>
