@@ -19,7 +19,7 @@ const getEngine = () => {
       return PaddleOCR.create({
         textDetectionModelName: 'PP-OCRv6_tiny_det',
         textRecognitionModelName: 'PP-OCRv6_tiny_rec',
-        ortOptions: { backend: 'auto' },
+        ortOptions: { backend: 'wasm', numThreads: 1 },
       })
     }).catch(error => {
       enginePromise = null
@@ -29,12 +29,17 @@ const getEngine = () => {
   return enginePromise
 }
 
-// Start downloading/initializing models while the user is taking a photo.
-export function prepareReceiptOcr() {
-  return getEngine().then(() => undefined)
+export function receiptOcrDimensions(width: number, height: number, maxDimension = 1600) {
+  const safeWidth = Math.max(1, Math.floor(width))
+  const safeHeight = Math.max(1, Math.floor(height))
+  const scale = Math.min(1, maxDimension / Math.max(safeWidth, safeHeight))
+  return {
+    width: Math.max(1, Math.round(safeWidth * scale)),
+    height: Math.max(1, Math.round(safeHeight * scale)),
+  }
 }
 
-export async function imageForRecognition(file: Blob, maxDimension = 2400): Promise<Blob> {
+export async function imageForRecognition(file: Blob, maxDimension = 1600): Promise<Blob> {
   let bitmap: ImageBitmap | HTMLImageElement
   let objectUrl: string | null = null
   let canvas: HTMLCanvasElement | null = null
@@ -58,17 +63,16 @@ export async function imageForRecognition(file: Blob, maxDimension = 2400): Prom
   try {
     const width = 'naturalWidth' in bitmap ? bitmap.naturalWidth : bitmap.width
     const height = 'naturalHeight' in bitmap ? bitmap.naturalHeight : bitmap.height
-    const longestSide = Math.max(width, height)
-    const scale = Math.min(1, maxDimension / longestSide)
+    const dimensions = receiptOcrDimensions(width, height, maxDimension)
     canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(width * scale))
-    canvas.height = Math.max(1, Math.round(height * scale))
+    canvas.width = dimensions.width
+    canvas.height = dimensions.height
     const context = canvas.getContext('2d')
     if (!context) throw new Error('Impossibile preparare la foto')
     context.fillStyle = '#fff'
     context.fillRect(0, 0, canvas.width, canvas.height)
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-    return await new Promise<Blob>((resolve, reject) => canvas!.toBlob(blob => blob ? resolve(blob) : reject(new Error('Impossibile preparare la foto')), 'image/jpeg', 0.82))
+    return await new Promise<Blob>((resolve, reject) => canvas!.toBlob(blob => blob ? resolve(blob) : reject(new Error('Impossibile preparare la foto')), 'image/jpeg', 0.78))
   } finally {
     if ('close' in bitmap) bitmap.close()
     else bitmap.src = ''
@@ -150,8 +154,17 @@ const chooseCategory = (lines: string[], categories: string[]) => {
   ) ?? categories.find(category => category.toLowerCase() === 'altro') ?? categories[0]
 }
 
-export async function scanReceiptLocally(file: Blob, categories: string[]): Promise<ReceiptOcrResult> {
-  const [engine, image] = await Promise.all([getEngine(), imageForRecognition(file)])
+export async function scanReceiptLocally(
+  file: Blob,
+  categories: string[],
+  onImagePrepared?: (image: Blob) => void,
+): Promise<ReceiptOcrResult> {
+  // Prepare a small OCR copy before loading the model runtime. On iOS PWAs,
+  // initializing WASM/OpenCV while a full-resolution photo is decoded can
+  // create a short-lived memory spike and terminate the standalone web app.
+  const image = await imageForRecognition(file)
+  onImagePrepared?.(image)
+  const engine = await getEngine()
   const [result] = await engine.predict(image, { textRecScoreThresh: 0.35 })
   const items = result?.items ?? []
   const lines = items.map(item => item.text.trim()).filter(Boolean)
