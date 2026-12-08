@@ -505,16 +505,18 @@ export default function SaldaOraClient({
       }
 
       if (censusChangeAttempted) {
+        const previousCensusMethod = previousCensusMovement?.metodo
+        const restoredCensusMethod = previousCensusMethod === 'Contanti'
+          || previousCensusMethod === 'Bonifico'
+          || previousCensusMethod === 'Carta'
+          ? previousCensusMethod
+          : undefined
         const { error: censusRollbackError } = await annualBoyUpdate(
           r.id,
           { quota_censimento: wasCensusPaid } as Database['public']['Tables']['ragazzi']['Update'],
           currentYear,
           wasCensusPaid ? {
-            method: previousCensusMovement?.metodo === 'Contanti'
-              || previousCensusMovement?.metodo === 'Bonifico'
-              || previousCensusMovement?.metodo === 'Carta'
-              ? previousCensusMovement.metodo
-              : undefined,
+            method: restoredCensusMethod,
             date: previousCensusMovement?.data || undefined
           } : undefined
         )
