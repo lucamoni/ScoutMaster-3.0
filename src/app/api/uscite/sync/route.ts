@@ -8,6 +8,8 @@ const PRESENCE_STATES = new Set(['Presente', 'Assente', 'Pendolare'])
 
 export async function POST(request: Request) {
   let actorId: string | null = null
+  let targetEventId: string | null = null
+  let targetBoyIds: string[] = []
   try {
     const auth = await requireRole(['admin', 'capo', 'tesoriere'])
     actorId = auth.user.id
@@ -21,6 +23,8 @@ export async function POST(request: Request) {
       aggiornaMetodoEvento?: boolean
     }
     const { ragazziIds, eventoId, statoPresenza, riscosso, metodoPagamento, quotaDovuta, aggiornaMetodoEvento } = body
+    targetEventId = eventoId || null
+    targetBoyIds = Array.isArray(ragazziIds) ? ragazziIds : []
 
     if (!eventoId || !Array.isArray(ragazziIds) || ragazziIds.length === 0
       || ragazziIds.some(id => typeof id !== 'string' || !id)
@@ -118,6 +122,25 @@ export async function POST(request: Request) {
     if (authResponse) return authResponse
     const err = error as Error
     console.error('[PAYMENT SYNC] Errore sincronizzazione evento', err)
+    if (actorId && targetEventId) {
+      try {
+        const supabase = createAdminClient()
+        const { error: auditError } = await supabase.from('payment_audit_logs').insert({
+          actor_id: actorId,
+          source_table: 'api_sync',
+          source_id: targetEventId,
+          operation: 'SYNC',
+          evento_id: targetEventId,
+          before_data: { ragazzi_ids: targetBoyIds },
+          after_data: {},
+          outcome: 'FAILED',
+          error_message: (err.message || 'Errore interno server').slice(0, 1000),
+        })
+        if (auditError) console.error('[PAYMENT AUDIT] Impossibile registrare il fallimento', auditError)
+      } catch (auditFailure) {
+        console.error('[PAYMENT AUDIT] Errore durante la registrazione del fallimento', auditFailure)
+      }
+    }
     return NextResponse.json({ success: false, error: err.message || 'Errore interno server' }, { status: 500 })
   }
 }
