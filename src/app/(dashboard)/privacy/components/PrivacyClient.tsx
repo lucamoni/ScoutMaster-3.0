@@ -179,8 +179,14 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const handleDeleteArchivedFile = async (fileId: string) => {
     if (!confirm('Eliminare questo documento dall’archivio dell’anno selezionato?')) return
     try {
+      const archived = archivedFiles.find(file => file.id === fileId)
       await deleteAnnualDocument(currentYear, 'file', fileId)
       setArchivedFiles(previous => previous.filter(file => file.id !== fileId))
+      if (archived?.tipo_documento === 'ricevuta_censimento') {
+        const { error } = await annualBoyUpdate(archived.ragazzo_id, { ricevuta_censimento: false }, currentYear)
+        if (error) toast.warning('Documento eliminato, ma la flag censimento non è stata aggiornata')
+        else setRagazzi(previous => previous.map(person => person.id === archived.ragazzo_id ? { ...person, ricevuta_censimento: false } : person))
+      }
       toast.success('File rimosso dall’archivio')
     } catch { toast.error('File non eliminato') }
   }
@@ -192,7 +198,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   ) => {
     const newValue = !currentValue
     if (field === 'quota_censimento') { toast.info('Il pagamento del censimento si gestisce dalla sezione Censimento'); return }
-    if (field === 'ricevuta_censimento' && newValue) { toast.info('Per spuntare la ricevuta, carica il documento dall’Archivio Documenti'); return }
+    if (field === 'ricevuta_censimento') { toast.info('La flag della ricevuta si aggiorna automaticamente quando carichi o elimini il documento'); return }
     setRagazzi(prev => prev.map(r => r.id === id ? { ...r, [field]: newValue } : r))
     const { error } = await annualBoyUpdate(id, { [field]: newValue } as Database['public']['Tables']['ragazzi']['Update'], currentYear)
     if (error) {
