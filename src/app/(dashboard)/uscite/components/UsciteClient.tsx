@@ -385,7 +385,7 @@ export default function UsciteClient({
           riscosso: field === 'riscosso' ? (value as boolean) : undefined,
           metodoPagamento: field === 'metodo_pagamento' ? (value as string) : (field === 'riscosso' && value === true && savedReceipt?.metodo_pagamento ? savedReceipt.metodo_pagamento : undefined),
           quotaDovuta: field === 'quota_dovuta' ? (value as number | null) : (field === 'riscosso' && value === true && savedReceipt?.importo_pagato != null ? savedReceipt.importo_pagato : undefined),
-          aggiornaMetodoEvento: field === 'riscosso' && value === true || field === 'metodo_pagamento' ? false : undefined
+          aggiornaMetodoEvento: (field === 'riscosso' && value === true) || field === 'metodo_pagamento' ? false : undefined
         })
       })
 
