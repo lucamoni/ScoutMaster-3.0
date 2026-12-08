@@ -92,7 +92,7 @@ export default function UsciteClient({
       }
       await saveAnnualDocument(currentYear, 'file', item)
       setArchivedReceipts(prev => [item, ...prev.filter(file => file.id !== item.id)])
-      const response = await fetch('/api/uscite/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ragazziIds: [receiptTarget.boy.id], eventoId: receiptTarget.event.id, riscosso: true, metodoPagamento: receiptTarget.method, quotaDovuta: amount }) })
+      const response = await fetch('/api/uscite/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ragazziIds: [receiptTarget.boy.id], eventoId: receiptTarget.event.id, riscosso: true, metodoPagamento: receiptTarget.method, quotaDovuta: amount, aggiornaMetodoEvento: false }) })
       const result = await response.json()
       if (!response.ok || !result.success) throw new Error(result.error || 'Pagamento non registrato in Cassa')
       const updated = result.updatedPartecipazioni?.[0] as Partecipazione | undefined
