@@ -18,17 +18,27 @@ export async function POST(request: Request) {
   const writeOperationAudit = async (outcome: 'SUCCESS' | 'FAILED', errorMessage?: string) => {
     if (!auditClient || !operationContext.actorId) return
     try {
-      const { error } = await (auditClient as any).from('payment_operation_audit').insert({
+      const beforeParts = (operationContext.beforeState?.participations || []) as Array<Record<string, unknown>>
+      const afterParts = (operationContext.afterState?.participations || []) as Array<Record<string, unknown>>
+      const singleBefore = beforeParts.length === 1 ? beforeParts[0] : null
+      const singleAfter = afterParts.length === 1 ? afterParts[0] : null
+      const { error } = await (auditClient as any).from('payment_audit_logs').insert({
         actor_id: operationContext.actorId,
+        source_table: 'api_sync',
+        source_id: operationContext.eventoId,
         operation: 'SYNC',
-        entity: 'uscite_sync_api',
-        entity_id: operationContext.eventoId || null,
-        evento_id: operationContext.eventoId || null,
         ragazzo_id: operationContext.ragazziIds?.length === 1 ? operationContext.ragazziIds[0] : null,
+        evento_id: operationContext.eventoId,
+        paid_before: singleBefore?.riscosso ?? null,
+        paid_after: singleAfter?.riscosso ?? null,
+        amount_before: singleBefore?.quota_dovuta ?? null,
+        amount_after: singleAfter?.quota_dovuta ?? null,
+        method_before: singleBefore?.metodo_pagamento ?? null,
+        method_after: singleAfter?.metodo_pagamento ?? null,
         outcome,
         error_message: errorMessage || null,
-        before_state: operationContext.beforeState || null,
-        after_state: operationContext.afterState || null
+        before_data: operationContext.beforeState || {},
+        after_data: operationContext.afterState || {}
       })
       if (error) throw error
     } catch (error) {
