@@ -1,0 +1,25 @@
+name: Payment sync checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  payment-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Test payment debt and selection rules
+        run: npm test -- src/lib/utils/debts.test.ts
+      - name: Type check
+        run: npx tsc --noEmit
