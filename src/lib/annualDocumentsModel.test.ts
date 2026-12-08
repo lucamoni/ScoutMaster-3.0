@@ -40,3 +40,40 @@ it('separa i byte dal JSON di elenco e rifiuta contenuti attivi o richieste trop
   expect(() => parseAnnualDocument({ year: '2025-2026', kind: 'file', item: { ...file, file_url: 'data:text/html;base64,AAAA' } })).toThrow('PDF')
   expect(() => parseAnnualDocument({ year: '2025-2026', kind: 'file', item: { ...file, file_url: `data:application/pdf;base64,${'A'.repeat(4 * 1024 * 1024 + 4)}` } })).toThrow('3 MB')
 })
+
+
+it('preserves event, amount and payment method on CI and CE receipt records', () => {
+  const eventId = '22222222-2222-4222-8222-222222222222'
+  const parsed = parseAnnualDocument({
+    year: '2026-2027',
+    kind: 'file',
+    item: {
+      ...file,
+      id: `camp-${eventId}-${boyId}`,
+      tipo_documento: 'ricevuta_pagamento_ci',
+      evento_id: eventId,
+      tipo_evento: 'CI',
+      importo_pagato: 125,
+      metodo_pagamento: 'Bonifico',
+    },
+  })
+  expect(parsed.data).toMatchObject({ evento_id: eventId, tipo_evento: 'CI', importo_pagato: 125, metodo_pagamento: 'Bonifico' })
+})
+
+it('rejects a camp receipt associated with the wrong event type', () => {
+  const eventId = '22222222-2222-4222-8222-222222222222'
+  expect(() => parseAnnualDocument({
+    year: '2026-2027',
+    kind: 'file',
+    item: { ...file, id: `camp-${eventId}-${boyId}`, tipo_documento: 'ricevuta_pagamento_ci', evento_id: eventId, tipo_evento: 'CE' },
+  })).toThrow('tipo di campo')
+})
+
+it('accepts card as a census receipt payment method', () => {
+  const parsed = parseAnnualDocument({
+    year: '2026-2027',
+    kind: 'file',
+    item: { ...file, id: `census-${boyId}`, tipo_documento: 'ricevuta_censimento', importo_pagato: 45, metodo_pagamento: 'Carta' },
+  })
+  expect(parsed.data).toMatchObject({ importo_pagato: 45, metodo_pagamento: 'Carta' })
+})
