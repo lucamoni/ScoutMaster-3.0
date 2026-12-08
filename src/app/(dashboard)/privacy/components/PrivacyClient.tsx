@@ -152,7 +152,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const addDocumentCategory = async () => {
     const label = newCategoryLabel.trim()
     if (!label) { toast.error('Inserisci il nome della categoria'); return }
-    const base = label.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 45)
+    const base = label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 45)
     if (!base) { toast.error('Nome categoria non valido'); return }
     if (categories.some(category => category.label.toLowerCase() === label.toLowerCase())) { toast.error('Questa categoria esiste già'); return }
     const key = 'custom_' + base
