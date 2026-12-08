@@ -173,8 +173,8 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
       setUploadTitolo('')
       setUploadImporto('')
       setUploadEventoId('')
-    } catch {
-      toast.error('Impossibile salvare il documento')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Impossibile salvare il documento')
     } finally {
       setIsUploading(false)
     }
@@ -335,7 +335,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
 
               <CardFooter className="p-3 bg-slate-50/60 border-t border-slate-100">
                 <Button 
-                  onClick={() => { setTargetScoutForUpload(r); setIsUploadOpen(true); }}
+                  onClick={() => { setTargetScoutForUpload(r); setUploadImporto(''); setUploadEventoId(''); setUploadMetodo('Bonifico'); setIsUploadOpen(true); }}
                   variant="outline" 
                   size="sm"
                   className="w-full border-purple-200 text-purple-800 hover:bg-purple-50 text-xs font-semibold gap-1.5 rounded-xl"
