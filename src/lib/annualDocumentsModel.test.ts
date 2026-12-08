@@ -77,3 +77,28 @@ it('accepts card as a census receipt payment method', () => {
   })
   expect(parsed.data).toMatchObject({ importo_pagato: 45, metodo_pagamento: 'Carta' })
 })
+
+
+it('recognizes existing census receipts saved with the previous quota_censimento category without changing their IDs', () => {
+  const oldReceipt = {
+    ...file,
+    id: '60b8e529-da3d-4e88-93a0-18742dd0f4be',
+    tipo_documento: 'quota_censimento',
+    titolo_documento: 'Quota Censimento',
+    importo_pagato: undefined,
+    metodo_pagamento: undefined,
+  }
+  const records: AnnualDocumentRecord[] = [
+    { anno_scout: '2026-2027', kind: 'file', id: oldReceipt.id, dati: oldReceipt },
+  ]
+  const grouped = groupAnnualDocuments(records, '2026-2027')
+  expect(grouped.archivedFiles).toHaveLength(1)
+  expect(grouped.archivedFiles[0]).toMatchObject({
+    id: oldReceipt.id,
+    ragazzo_id: boyId,
+    tipo_documento: 'ricevuta_censimento',
+  })
+  expect(grouped.archivedFiles[0]).not.toHaveProperty('importo_pagato')
+  expect(grouped.archivedFiles[0]).not.toHaveProperty('metodo_pagamento')
+  expect(records[0].dati).toMatchObject({ tipo_documento: 'quota_censimento' })
+})
