@@ -146,7 +146,8 @@ export default function CensimentoClient({
     if (!paymentTarget) return
     const existingReceipt = censusReceipts.find(file => file.ragazzo_id === paymentTarget.id)
     if (!paymentFile && !existingReceipt) { toast.error('Carica la ricevuta del pagamento per procedere'); return }
-    const amount = Number(paymentAmount)
+    const amount = Number(paymentFile ? paymentAmount : (existingReceipt?.importo_pagato ?? paymentAmount))
+    const effectiveMethod = paymentFile ? paymentMethod : (existingReceipt?.metodo_pagamento || paymentMethod)
     if (!Number.isFinite(amount) || amount < 0) { toast.error('Inserisci una quota valida'); return }
     if (paymentFile && (!paymentFile.size || paymentFile.size > 3 * 1024 * 1024)) { toast.error('La ricevuta deve essere inferiore a 3 MB'); return }
     setSavingPayment(true)
@@ -169,7 +170,7 @@ export default function CensimentoClient({
         await saveAnnualDocument(currentYear, 'file', item)
         setCensusReceipts(prev => [item, ...prev.filter(file => file.ragazzo_id !== paymentTarget.id)])
       }
-      const { error } = await annualBoyUpdate(paymentTarget.id, { quota_censimento: true, ricevuta_censimento: true, importo_censimento: amount }, currentYear, { method: paymentMethod })
+      const { error } = await annualBoyUpdate(paymentTarget.id, { quota_censimento: true, ricevuta_censimento: true, importo_censimento: amount }, currentYear, { method: effectiveMethod })
       if (error) throw new Error(error.message)
       setRagazzi(prev => prev.map(item => item.id === paymentTarget.id ? { ...item, quota_censimento: true, ricevuta_censimento: true, importo_censimento: amount } : item))
       toast.success(`Censimento saldato e ricevuta archiviata per ${paymentTarget.nome}`)
@@ -323,8 +324,8 @@ export default function CensimentoClient({
             <DialogDescription>Per {paymentTarget?.nome} {paymentTarget?.cognome}. Il pagamento verrà inserito in Cassa secondo le impostazioni del censimento e la ricevuta sarà archiviata automaticamente.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <div className="space-y-1"><Label>Quota effettivamente pagata (€)</Label><Input type="number" min="0" step="0.01" value={paymentAmount} onChange={event => setPaymentAmount(event.target.value)} /></div>
-            <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={paymentMethod} onValueChange={value => setPaymentMethod((value || 'Bonifico') as 'Contanti' | 'Bonifico' | 'Carta')}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Bonifico</SelectItem><SelectItem value="Carta">Carta</SelectItem></SelectContent></Select></div>
+            <div className="space-y-1"><Label>Quota effettivamente pagata (€)</Label><Input type="number" min="0" step="0.01" value={paymentAmount} disabled={Boolean(censusReceipts.some(file => file.ragazzo_id === paymentTarget?.id) && !paymentFile)} onChange={event => setPaymentAmount(event.target.value)} /></div>
+            <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={paymentMethod} disabled={Boolean(censusReceipts.some(file => file.ragazzo_id === paymentTarget?.id) && !paymentFile)} onValueChange={value => setPaymentMethod((value || 'Bonifico') as 'Contanti' | 'Bonifico' | 'Carta')}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Bonifico</SelectItem><SelectItem value="Carta">Carta</SelectItem></SelectContent></Select></div>
             <div className="space-y-1"><Label>Ricevuta / contabile (PDF o foto)</Label><Input type="file" accept="image/*,application/pdf" onChange={event => setPaymentFile(event.target.files?.[0] || null)} /></div>
           </div>
           <DialogFooter><Button variant="outline" onClick={() => setPaymentTarget(null)} disabled={savingPayment}>Annulla</Button><Button onClick={confirmCensusPayment} disabled={savingPayment || (!paymentFile && !censusReceipts.some(file => file.ragazzo_id === paymentTarget?.id))}>{savingPayment ? 'Salvataggio…' : 'Registra pagamento'}</Button></DialogFooter>
