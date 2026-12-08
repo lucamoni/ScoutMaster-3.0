@@ -22,4 +22,4 @@ jobs:
       - name: Test payment debt and selection rules
         run: npm test -- src/lib/utils/debts.test.ts
       - name: Type check
-        run: npx tsc --noEmit -p tsconfig.payment-sync.json
+        run: npx tsc --noEmit
