@@ -44,13 +44,25 @@ export default function CensimentoClient({
   const [quotaFratelli, setQuotaFratelli] = useState(initialQuotaFratelli)
   const [isSaving, setIsSaving] = useState(false)
   const [includeCensus, setIncludeCensus] = useState(initialIncludeCensus)
+  const [censusReceipts, setCensusReceipts] = useState<ArchivedAnnualDocument[]>([])
   const [savingAccounting, setSavingAccounting] = useState(false)
   const router = useRouter()
-  useEffect(() => { setRagazzi(initialRagazzi) }, [initialRagazzi])
+  useEffect(() => {
+    const receiptBoyIds = new Set(censusReceipts.map(file => file.ragazzo_id))
+    setRagazzi(initialRagazzi.map(boy => ({ ...boy, ricevuta_censimento: receiptBoyIds.has(boy.id) })))
+  }, [initialRagazzi, censusReceipts])
   useEffect(() => { setIncludeCensus(initialIncludeCensus) }, [initialIncludeCensus])
   useEffect(() => {
     let active = true
-    loadAnnualDocuments(currentYear).then(data => { if (active) setCensusReceipts(data.archivedFiles.filter(file => file.tipo_documento === 'ricevuta_censimento')) }).catch(() => { if (active) toast.error('Non riesco a verificare le ricevute censimento già archiviate') })
+    loadAnnualDocuments(currentYear).then(data => {
+      if (!active) return
+      // Il documento archiviato è la fonte di verità per la spunta ricevuta: vale
+      // anche per i file storici che avevano la vecchia etichetta quota_censimento.
+      const receipts = data.archivedFiles.filter(file => file.tipo_documento === 'ricevuta_censimento')
+      const receiptBoyIds = new Set(receipts.map(file => file.ragazzo_id))
+      setCensusReceipts(receipts)
+      setRagazzi(previous => previous.map(boy => ({ ...boy, ricevuta_censimento: receiptBoyIds.has(boy.id) })))
+    }).catch(() => { if (active) toast.error('Non riesco a verificare le ricevute censimento già archiviate') })
     return () => { active = false }
   }, [currentYear])
   const [filterPattuglia, setFilterPattuglia] = useState<string>('TUTTE')
@@ -61,14 +73,16 @@ export default function CensimentoClient({
   const [paymentAmount, setPaymentAmount] = useState('')
   const [savingPayment, setSavingPayment] = useState(false)
   const [paymentAlreadyRegistered, setPaymentAlreadyRegistered] = useState(false)
-  const [censusReceipts, setCensusReceipts] = useState<ArchivedAnnualDocument[]>([])
 
   const supabase = createClient()
 
   useEffect(() => {
     const refresh = async () => {
       const { data } = await annualBoys(currentYear)
-      if (data) setRagazzi(data.filter(item => item.attivo))
+      if (data) {
+        const receiptBoyIds = new Set(censusReceipts.map(file => file.ragazzo_id))
+        setRagazzi(data.filter(item => item.attivo).map(boy => ({ ...boy, ricevuta_censimento: receiptBoyIds.has(boy.id) })))
+      }
     }
     const channel = supabase
       .channel('censimento_realtime')
@@ -80,7 +94,7 @@ export default function CensimentoClient({
       supabase.removeChannel(channel)
       window.removeEventListener('focus', refresh)
     }
-  }, [supabase, currentYear])
+  }, [supabase, currentYear, censusReceipts])
 
   const numStandard = Number(quotaStandard) || 45
   const numFratelli = Number(quotaFratelli) || 35
@@ -375,7 +389,7 @@ export default function CensimentoClient({
                     <td className="px-4 py-3 text-center">
                       <div className="flex justify-center">
                         <Checkbox 
-                          checked={r.ricevuta_censimento === true}
+                          checked={censusReceipts.some(file => file.ragazzo_id === r.id)}
                           disabled
                           className="h-4 w-4 rounded border-gray-300"
                         />
@@ -463,7 +477,7 @@ export default function CensimentoClient({
                 <div className="flex flex-wrap justify-between items-center gap-2">
                   <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer touch-min">
                     <Checkbox 
-                      checked={r.ricevuta_censimento === true}
+                      checked={censusReceipts.some(file => file.ragazzo_id === r.id)}
                       disabled
                       className="h-4 w-4"
                     />

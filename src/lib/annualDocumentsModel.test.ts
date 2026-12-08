@@ -79,7 +79,7 @@ it('accepts card as a census receipt payment method', () => {
 })
 
 
-it('recognizes existing census receipts saved with the previous quota_censimento category without changing their IDs', () => {
+it('normalizes the former quota_censimento label to the single ricevuta_censimento category', () => {
   const oldReceipt = {
     ...file,
     id: '60b8e529-da3d-4e88-93a0-18742dd0f4be',
@@ -101,4 +101,5 @@ it('recognizes existing census receipts saved with the previous quota_censimento
   expect(grouped.archivedFiles[0]).not.toHaveProperty('importo_pagato')
   expect(grouped.archivedFiles[0]).not.toHaveProperty('metodo_pagamento')
   expect(records[0].dati).toMatchObject({ tipo_documento: 'quota_censimento' })
+  expect(groupAnnualDocuments(records, '2026-2027').archivedFiles[0].tipo_documento).toBe('ricevuta_censimento')
 })
