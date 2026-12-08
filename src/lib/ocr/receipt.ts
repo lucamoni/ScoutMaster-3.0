@@ -29,11 +29,6 @@ const getEngine = () => {
   return enginePromise
 }
 
-// Start downloading/initializing models while the user is taking a photo.
-export function prepareReceiptOcr() {
-  return getEngine().then(() => undefined)
-}
-
 export function receiptOcrDimensions(width: number, height: number, maxDimension = 1600) {
   const safeWidth = Math.max(1, Math.floor(width))
   const safeHeight = Math.max(1, Math.floor(height))
@@ -159,11 +154,16 @@ const chooseCategory = (lines: string[], categories: string[]) => {
   ) ?? categories.find(category => category.toLowerCase() === 'altro') ?? categories[0]
 }
 
-export async function scanReceiptLocally(file: Blob, categories: string[]): Promise<ReceiptOcrResult> {
+export async function scanReceiptLocally(
+  file: Blob,
+  categories: string[],
+  onImagePrepared?: (image: Blob) => void,
+): Promise<ReceiptOcrResult> {
   // Prepare a small OCR copy before loading the model runtime. On iOS PWAs,
   // initializing WASM/OpenCV while a full-resolution photo is decoded can
   // create a short-lived memory spike and terminate the standalone web app.
   const image = await imageForRecognition(file)
+  onImagePrepared?.(image)
   const engine = await getEngine()
   const [result] = await engine.predict(image, { textRecScoreThresh: 0.35 })
   const items = result?.items ?? []
