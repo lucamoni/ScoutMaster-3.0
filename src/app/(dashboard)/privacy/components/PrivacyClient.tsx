@@ -65,6 +65,10 @@ interface ArchivedDocumentFile {
   file_url: string
   mime_type: string
   created_at: string
+  evento_id?: string | null
+  tipo_evento?: 'CI' | 'CE' | null
+  importo_pagato?: number | null
+  metodo_pagamento?: 'Contanti' | 'Bonifico' | null
 }
 
 export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazzi: Ragazzo[]; currentYear: string }) {
@@ -418,6 +422,13 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     )
   }
 
+  const renderEventReceiptCell = (r: Ragazzo, tipoEvento: 'CI' | 'CE') => {
+    const files = archivedFiles.filter(file => file.ragazzo_id === r.id && file.tipo_evento === tipoEvento && file.tipo_documento === `ricevuta_pagamento_${tipoEvento.toLowerCase()}`)
+    return <div className={cn('min-h-[44px] flex flex-col items-center justify-center text-xs font-semibold', files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50/60 text-rose-400')} title={files.length ? `${files.length} ricevuta/e del campo archiviate` : 'Ricevuta del campo non caricata'}>
+      {files.length ? <><Check className="h-5 w-5" /><span className="text-[9px]">{files.length} file</span></> : <X className="h-5 w-5 opacity-60" />}
+    </div>
+  }
+
   const filteredRagazzi = ragazzi.filter(r => {
     const name = `${r.nome || ''} ${r.cognome || ''} ${r.pattuglia || ''}`.toLowerCase()
     return name.includes(searchTerm.toLowerCase())
@@ -552,7 +563,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       <div className="rounded-xl border border-slate-200/90 bg-white shadow-2xs overflow-hidden">
         <p className="border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-600 xl:hidden">Scorri verso destra per vedere tutti i documenti e le azioni. Il nome resta sempre visibile.</p>
         <div className="overflow-x-auto overscroll-x-contain">
-          <table className="w-full min-w-[1120px] border-separate border-spacing-0 text-sm text-left">
+          <table className="w-full min-w-[1300px] border-separate border-spacing-0 text-sm text-left">
             <thead className="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200/80">
               <tr>
                 <th className="sticky left-0 z-20 w-36 min-w-36 max-w-36 bg-slate-50 px-3 py-3 border-r border-slate-200/80 shadow-[2px_0_4px_-2px_rgba(15,23,42,0.15)] md:w-48 md:min-w-48 md:max-w-48">Esploratore / Guida</th>
@@ -562,7 +573,9 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                 <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Part. CE</th>
                 <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Medica CE</th>
                 <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Quota Cens.</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta</th>
+                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta Cens.</th>
+                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta CI</th>
+                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta CE</th>
                 <th className="px-3 py-3 border-r border-slate-200/80">Documenti Specifici / Caricamento AI Singolo</th>
                 <th className="px-3 py-3 text-center w-16">WA</th>
               </tr>
@@ -586,6 +599,8 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                     <td className="p-0">{renderCell(r, 'scheda_medica_ce')}</td>
                     <td className="p-0">{renderCell(r, 'quota_censimento')}</td>
                     <td className="p-0">{renderCell(r, 'ricevuta_censimento')}</td>
+                    <td className="p-0">{renderEventReceiptCell(r, 'CI')}</td>
+                    <td className="p-0">{renderEventReceiptCell(r, 'CE')}</td>
 
                     {/* Colonna Documenti Personalizzati & Azioni Caricamento AI per Persona */}
                     <td className="min-w-64 px-3 py-2 border-r border-slate-100">
