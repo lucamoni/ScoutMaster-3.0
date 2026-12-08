@@ -66,7 +66,7 @@ interface ArchivedDocumentFile {
   mime_type: string
   created_at: string
   importo_pagato?: number | null
-  metodo_pagamento?: 'Contanti' | 'Bonifico' | null
+  metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta' | null
   evento_id?: string | null
   tipo_evento?: 'CI' | 'CE' | null
   importo_pagato?: number | null
@@ -101,7 +101,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const [shouldUpdateAnagrafica, setShouldUpdateAnagrafica] = useState<boolean>(true)
   const [scannedFileObj, setScannedFileObj] = useState<File | null>(null)
   const [censusReceiptAmount, setCensusReceiptAmount] = useState('')
-  const [censusReceiptMethod, setCensusReceiptMethod] = useState<'Contanti' | 'Bonifico'>('Bonifico')
+  const [censusReceiptMethod, setCensusReceiptMethod] = useState<'Contanti' | 'Bonifico' | 'Carta'>('Bonifico')
 
   // Stato per Azione di Gruppo / Squadriglia
   const [isBulkOpen, setIsBulkOpen] = useState(false)
@@ -250,7 +250,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     }
   }
 
-  const autoArchiveScannedFile = async (ragazzoId: string, ragazzoNome: string, tipoDocLabel: string, extra: { importo_pagato?: number; metodo_pagamento?: 'Contanti' | 'Bonifico' } = {}) => {
+  const autoArchiveScannedFile = async (ragazzoId: string, ragazzoNome: string, tipoDocLabel: string, extra: { importo_pagato?: number; metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta' } = {}) => {
     if (!scannedFileObj) return
     if (!scannedFileObj.size || scannedFileObj.size > 3 * 1024 * 1024) throw new Error('Il documento deve avere una dimensione massima di 3 MB')
     const base64Url = await new Promise<string>((resolve, reject) => {
@@ -753,7 +753,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                   <div className="text-[11px] text-purple-700 mt-1">
                     Il file verrà archiviato e la spunta per <strong>"{getCategoryLabel(selectedCategory)}"</strong> verrà impostata su Consegnato (✅).
                   </div>
-                  {selectedCategory === 'ricevuta_censimento' && <div className="grid grid-cols-2 gap-2 pt-2"><div className="space-y-1"><Label>Quota pagata (€)</Label><Input type="number" min="0" step="0.01" value={censusReceiptAmount} onChange={event => setCensusReceiptAmount(event.target.value)} className="h-9 bg-white" /></div><div className="space-y-1"><Label>Metodo</Label><Select value={censusReceiptMethod} onValueChange={value => setCensusReceiptMethod((value || 'Bonifico') as 'Contanti' | 'Bonifico')}><SelectTrigger className="h-9 bg-white"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Bonifico</SelectItem></SelectContent></Select></div></div>}
+                  {selectedCategory === 'ricevuta_censimento' && <div className="grid grid-cols-2 gap-2 pt-2"><div className="space-y-1"><Label>Quota pagata (€)</Label><Input type="number" min="0" step="0.01" value={censusReceiptAmount} onChange={event => setCensusReceiptAmount(event.target.value)} className="h-9 bg-white" /></div><div className="space-y-1"><Label>Metodo</Label><Select value={censusReceiptMethod} onValueChange={value => setCensusReceiptMethod((value || 'Bonifico') as 'Contanti' | 'Bonifico' | 'Carta')}><SelectTrigger className="h-9 bg-white"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Bonifico</SelectItem><SelectItem value="Carta">Carta</SelectItem></SelectContent></Select></div></div>}
                 </div>
 
                 {/* SPECCHIETTO ESITO ANAGRAFICA E DATI RILEVATI DALL'IA */}
