@@ -59,6 +59,9 @@ export default function UsciteClient({
 
   const supabase = createClient()
 
+  useEffect(() => { setEventi(initialEventi) }, [initialEventi])
+  useEffect(() => { setPartecipazioni(initialPartecipazioni) }, [initialPartecipazioni])
+
   useEffect(() => {
     let active = true
     loadAnnualDocuments(currentYear).then(data => { if (active) setArchivedReceipts(data.archivedFiles) }).catch(error => console.error('Ricevute eventi non caricate:', error))
@@ -390,6 +393,8 @@ export default function UsciteClient({
       })
 
       const data = await res.json()
+      if (!res.ok || !data.success) throw new Error(data.error || 'Salvataggio della partecipazione non riuscito')
+      if (data.warning) toast.warning(data.warning)
       if (data.updatedPartecipazioni && data.updatedPartecipazioni.length > 0) {
         const serverPart = data.updatedPartecipazioni[0]
         setPartecipazioni(prev => prev.map(p => p.ragazzo_id === ragazzoId && p.evento_id === eventoId ? serverPart : p))
@@ -399,6 +404,11 @@ export default function UsciteClient({
       }
     } catch (e) {
       console.error("Errore sync partecipazione:", e)
+      setPartecipazioni(prev => {
+        const withoutOptimistic = prev.filter(p => !(p.ragazzo_id === ragazzoId && p.evento_id === eventoId))
+        return existing ? [...withoutOptimistic, existing] : withoutOptimistic
+      })
+      toast.error(e instanceof Error ? e.message : 'Impossibile salvare la partecipazione')
     }
   }
 
@@ -480,6 +490,8 @@ export default function UsciteClient({
         })
 
         const data = await res.json()
+        if (!res.ok || !data.success) throw new Error(data.error || `Salvataggio evento ${ev?.nome_evento || eId} non riuscito`)
+        if (data.warning) toast.warning(data.warning)
         if (data.updatedPartecipazioni) {
           const updatedParts = data.updatedPartecipazioni as Partecipazione[]
           const updatedMap = new Map(updatedParts.map(p => [`${p.ragazzo_id}-${p.evento_id}`, p]))
@@ -495,6 +507,8 @@ export default function UsciteClient({
       }
     } catch (e) {
       console.error("Errore bulk sync uscite:", e)
+      toast.error(e instanceof Error ? e.message : 'Salvataggio multiplo non completato. Verifica i dati aggiornati.')
+      router.refresh()
     } finally {
       setIsBulkLoading(false)
     }
