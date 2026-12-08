@@ -12,6 +12,8 @@ const defaults = [
   { key: 'ricevuta_censimento', label: 'Ricevuta Censimento', system: true, active: true },
   { key: 'ricevuta_pagamento_ci', label: 'Ricevuta Campo Invernale', system: true, active: true },
   { key: 'ricevuta_pagamento_ce', label: 'Ricevuta Campo Estivo', system: true, active: true },
+  { key: 'ricevuta_pagamento_ci', label: 'Ricevuta Campo Invernale', system: true, active: true },
+  { key: 'ricevuta_pagamento_ce', label: 'Ricevuta Campo Estivo', system: true, active: true },
 ]
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
 const fail = (error: unknown) => authorizationErrorResponse(error) || reply({ error: error instanceof Error ? error.message : 'Impossibile gestire le categorie' }, 400)
