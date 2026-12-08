@@ -136,7 +136,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
       if ((isCensusReceipt || isEventReceipt) && (amount === null || !Number.isFinite(amount) || amount < 0)) throw new Error('Inserisci l’importo effettivamente pagato')
       if (isEventReceipt && (!selectedEvent || selectedEvent.tipo_evento?.toUpperCase() !== eventTypeForReceipt)) throw new Error('Seleziona un evento del tipo di campo corretto')
       const newArchivedItem: ArchivedDocumentFile = {
-          id: crypto.randomUUID(), ragazzo_id: targetScoutForUpload.id,
+          id: isCensusReceipt ? `census-${targetScoutForUpload.id}` : isEventReceipt && selectedEvent ? `camp-${selectedEvent.id}-${targetScoutForUpload.id}` : crypto.randomUUID(), ragazzo_id: targetScoutForUpload.id,
           ragazzo_nome: `${targetScoutForUpload.nome} ${targetScoutForUpload.cognome}`,
           titolo_documento: finalTitle, tipo_documento: uploadTipoDoc,
           file_name: file.name, file_url: base64Url, mime_type: file.type,
