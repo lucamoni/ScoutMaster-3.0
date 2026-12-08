@@ -52,7 +52,7 @@ export default function CensimentoClient({
   const [calcNumFratelli, setCalcNumFratelli] = useState<number>(2)
   const [paymentTarget, setPaymentTarget] = useState<Ragazzo | null>(null)
   const [paymentFile, setPaymentFile] = useState<File | null>(null)
-  const [paymentMethod, setPaymentMethod] = useState<'Contanti' | 'Bonifico'>('Bonifico')
+  const [paymentMethod, setPaymentMethod] = useState<'Contanti' | 'Bonifico' | 'Carta'>('Bonifico')
   const [paymentAmount, setPaymentAmount] = useState('')
   const [savingPayment, setSavingPayment] = useState(false)
 
@@ -324,7 +324,7 @@ export default function CensimentoClient({
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1"><Label>Quota effettivamente pagata (€)</Label><Input type="number" min="0" step="0.01" value={paymentAmount} onChange={event => setPaymentAmount(event.target.value)} /></div>
-            <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={paymentMethod} onValueChange={value => setPaymentMethod((value || 'Bonifico') as 'Contanti' | 'Bonifico')}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Bonifico</SelectItem></SelectContent></Select></div>
+            <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={paymentMethod} onValueChange={value => setPaymentMethod((value || 'Bonifico') as 'Contanti' | 'Bonifico' | 'Carta')}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Bonifico</SelectItem><SelectItem value="Carta">Carta</SelectItem></SelectContent></Select></div>
             <div className="space-y-1"><Label>Ricevuta / contabile (PDF o foto)</Label><Input type="file" accept="image/*,application/pdf" onChange={event => setPaymentFile(event.target.files?.[0] || null)} /></div>
           </div>
           <DialogFooter><Button variant="outline" onClick={() => setPaymentTarget(null)} disabled={savingPayment}>Annulla</Button><Button onClick={confirmCensusPayment} disabled={savingPayment || !paymentFile}>{savingPayment ? 'Salvataggio…' : 'Registra pagamento e ricevuta'}</Button></DialogFooter>
