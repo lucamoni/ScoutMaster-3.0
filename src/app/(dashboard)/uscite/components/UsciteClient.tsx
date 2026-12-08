@@ -390,15 +390,21 @@ export default function UsciteClient({
       })
 
       const data = await res.json()
-      if (data.updatedPartecipazioni && data.updatedPartecipazioni.length > 0) {
-        const serverPart = data.updatedPartecipazioni[0]
-        setPartecipazioni(prev => prev.map(p => p.ragazzo_id === ragazzoId && p.evento_id === eventoId ? serverPart : p))
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Salvataggio partecipazione non riuscito')
       }
+      const serverPart = data.updatedPartecipazioni?.[0] as Partecipazione | undefined
+      if (!serverPart) throw new Error('Il server non ha confermato il salvataggio')
+      setPartecipazioni(prev => prev.map(p => p.ragazzo_id === ragazzoId && p.evento_id === eventoId ? serverPart : p))
       if (data.updatedEventoMetodo) {
         setEventi(prev => prev.map(e => e.id === eventoId ? { ...e, metodo_pagamento: data.updatedEventoMetodo } : e))
       }
     } catch (e) {
-      console.error("Errore sync partecipazione:", e)
+      setPartecipazioni(prev => {
+        const filtered = prev.filter(p => !(p.ragazzo_id === ragazzoId && p.evento_id === eventoId))
+        return existing ? [...filtered, existing] : filtered
+      })
+      toast.error(e instanceof Error ? e.message : 'Errore durante il salvataggio della partecipazione')
     }
   }
 
@@ -426,6 +432,9 @@ export default function UsciteClient({
       if (needsReceipt.length) { toast.error('Per registrare i pagamenti CI/CE carica prima la ricevuta per ogni ragazzo dalla sua casella.'); return }
     }
     setIsBulkLoading(true)
+    const previousParticipazioni = partecipazioni
+    const previousEventi = eventi
+    const completedEventIds: string[] = []
 
     // 1. Optimistic Update nella UI in tempo reale
     setPartecipazioni(prev => {
@@ -465,8 +474,6 @@ export default function UsciteClient({
     // 2. Chiamata server atomica per ogni evento
     try {
       for (const eId of eventiIds) {
-        const ev = eventi.find(e => e.id === eId)
-        const targetMetodo = metodoPagamento || toCanonicalMetodo(ev?.metodo_pagamento, 'Bonifico')
         const res = await fetch('/api/uscite/sync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -475,26 +482,44 @@ export default function UsciteClient({
             eventoId: eId,
             statoPresenza,
             riscosso,
-            metodoPagamento: targetMetodo
+            ...(metodoPagamento !== undefined ? { metodoPagamento } : {}),
+            ...(metodoPagamento !== undefined ? { aggiornaMetodoEvento: true } : {})
           })
         })
 
         const data = await res.json()
-        if (data.updatedPartecipazioni) {
-          const updatedParts = data.updatedPartecipazioni as Partecipazione[]
-          const updatedMap = new Map(updatedParts.map(p => [`${p.ragazzo_id}-${p.evento_id}`, p]))
-          
-          setPartecipazioni(prev => prev.map(p => {
-            const match = updatedMap.get(`${p.ragazzo_id}-${p.evento_id}`)
-            return match || p
-          }))
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `Salvataggio evento ${ev?.nome_evento || eId} non riuscito`)
         }
+        const updatedParts = data.updatedPartecipazioni as Partecipazione[] | undefined
+        if (!updatedParts || updatedParts.length !== ragazziIds.length) {
+          throw new Error(`Conferma incompleta per evento ${ev?.nome_evento || eId}`)
+        }
+        const updatedMap = new Map(updatedParts.map(p => [`${p.ragazzo_id}-${p.evento_id}`, p]))
+        setPartecipazioni(prev => {
+          const filtered = prev.filter(p => !(p.evento_id === eId && ragazziIds.includes(p.ragazzo_id || '')))
+          return [...filtered, ...updatedParts]
+        })
         if (data.updatedEventoMetodo) {
           setEventi(prev => prev.map(e => e.id === eId ? { ...e, metodo_pagamento: data.updatedEventoMetodo } : e))
         }
+        completedEventIds.push(eId)
       }
     } catch (e) {
-      console.error("Errore bulk sync uscite:", e)
+      setPartecipazioni(prev => {
+        const incompleteIds = new Set(eventiIds.filter(id => !completedEventIds.includes(id)))
+        const restored = prev.filter(p => !(incompleteIds.has(p.evento_id || '') && ragazziIds.includes(p.ragazzo_id || '')))
+        const originals = previousParticipazioni.filter(p => incompleteIds.has(p.evento_id || '') && ragazziIds.includes(p.ragazzo_id || ''))
+        return [...restored, ...originals]
+      })
+      setEventi(prev => prev.map(evento => {
+        if (completedEventIds.includes(evento.id)) return evento
+        return previousEventi.find(original => original.id === evento.id) || evento
+      }))
+      const partial = completedEventIds.length
+        ? `${completedEventIds.length} evento/i salvato/i. `
+        : ''
+      toast.error(`${partial}${e instanceof Error ? e.message : 'Errore durante il salvataggio multiplo'}`)
     } finally {
       setIsBulkLoading(false)
     }
