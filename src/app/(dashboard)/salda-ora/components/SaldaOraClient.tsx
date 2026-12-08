@@ -281,6 +281,7 @@ export default function SaldaOraClient({
       router.refresh()
       toast.success(`Tutte le pendenze di ${ragazzo.nome} ${ragazzo.cognome} sono state saldate!`, { id: `salda-${ragazzo.id}` })
     } catch (err: any) {
+      router.refresh()
       toast.error(`Errore nel saldare: ${err.message}`, { id: `salda-${ragazzo.id}` })
     } finally {
       setLoadingBoyId(null)
@@ -377,6 +378,8 @@ export default function SaldaOraClient({
       toast.success(`Pagamenti aggiornati per ${r.nome}!`, { id: `save-modal-${r.id}` })
       setSelectedBoyForModal(null)
     } catch (err: any) {
+      router.refresh()
+      setSelectedBoyForModal(null)
       toast.error(`Errore: ${err.message}`, { id: `save-modal-${r.id}` })
     } finally {
       setLoadingBoyId(null)
