@@ -162,12 +162,12 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   }
   const toggleDocumentCategory = (key: string) => {
     const category = categories.find(item => item.key === key)
-    if (!category || category.system) return
+    if (!category) return
     void persistCategories(categories.map(item => item.key === key ? { ...item, active: !item.active } : item))
   }
   const removeDocumentCategory = (key: string) => {
     const category = categories.find(item => item.key === key)
-    if (!category || category.system) return
+    if (!category) return
     if (!confirm('Rimuovere questa categoria? I file già archiviati resteranno disponibili nell’Archivio Digitale.')) return
     void persistCategories(categories.filter(item => item.key !== key))
   }
@@ -435,6 +435,8 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     }
   }
 
+  const isCategoryActive = (key: string) => categories.find(category => category.key === key)?.active ?? true
+
   const hasArchivedFile = (ragazzoId: string, fieldType: PrivacyField) => {
     return archivedFiles.some(af => af.ragazzo_id === ragazzoId && (af.tipo_documento === fieldType || af.tipo_documento.includes(fieldType)))
   }
@@ -639,14 +641,14 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
             <thead className="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200/80">
               <tr>
                 <th className="sticky left-0 z-20 w-36 min-w-36 max-w-36 bg-slate-50 px-3 py-3 border-r border-slate-200/80 shadow-[2px_0_4px_-2px_rgba(15,23,42,0.15)] md:w-48 md:min-w-48 md:max-w-48">Esploratore / Guida</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Privacy</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Part. CI</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Medica CI</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Part. CE</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Medica CE</th>
-                                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta Cens.</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta CI</th>
-                <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta CE</th>
+                {isCategoryActive('foglio_privacy_firmato') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Privacy</th>}
+                {isCategoryActive('partecipazione_ci') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Part. CI</th>}
+                {isCategoryActive('scheda_medica_ci') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Medica CI</th>}
+                {isCategoryActive('partecipazione_ce') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Part. CE</th>}
+                {isCategoryActive('scheda_medica_ce') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Medica CE</th>}
+                                {isCategoryActive('ricevuta_censimento') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta Cens.</th>}
+                {isCategoryActive('ricevuta_pagamento_ci') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta CI</th>}
+                {isCategoryActive('ricevuta_pagamento_ce') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta CE</th>}
                 {categories.filter(category => !category.system && category.active).map(category => <th key={category.key} className="px-3 py-3 text-center border-r border-slate-200/80 min-w-28">{category.label}</th>)}
                 <th className="px-3 py-3 border-r border-slate-200/80">Documenti Specifici / Caricamento AI Singolo</th>
                 <th className="px-3 py-3 text-center w-16">WA</th>
@@ -664,14 +666,14 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                       <div className="break-words font-semibold text-slate-900">{r.nome} {r.cognome}</div>
                       <div className="text-xs text-slate-500 font-normal">{r.pattuglia || 'Nessuna Pattuglia'}</div>
                     </td>
-                    <td className="p-0">{renderCell(r, 'foglio_privacy_firmato')}</td>
-                    <td className="p-0">{renderCell(r, 'partecipazione_ci')}</td>
-                    <td className="p-0">{renderCell(r, 'scheda_medica_ci')}</td>
-                    <td className="p-0">{renderCell(r, 'partecipazione_ce')}</td>
-                    <td className="p-0">{renderCell(r, 'scheda_medica_ce')}</td>
-                    <td className="p-0">{renderCell(r, 'ricevuta_censimento')}</td>
-                    <td className="p-0">{renderEventReceiptCell(r, 'CI')}</td>
-                    <td className="p-0">{renderEventReceiptCell(r, 'CE')}</td>
+                    {isCategoryActive('foglio_privacy_firmato') && <td className="p-0">{renderCell(r, 'foglio_privacy_firmato')}</td>}
+                    {isCategoryActive('partecipazione_ci') && <td className="p-0">{renderCell(r, 'partecipazione_ci')}</td>}
+                    {isCategoryActive('scheda_medica_ci') && <td className="p-0">{renderCell(r, 'scheda_medica_ci')}</td>}
+                    {isCategoryActive('partecipazione_ce') && <td className="p-0">{renderCell(r, 'partecipazione_ce')}</td>}
+                    {isCategoryActive('scheda_medica_ce') && <td className="p-0">{renderCell(r, 'scheda_medica_ce')}</td>}
+                    {isCategoryActive('ricevuta_censimento') && <td className="p-0">{renderCell(r, 'ricevuta_censimento')}</td>}
+                    {isCategoryActive('ricevuta_pagamento_ci') && <td className="p-0">{renderEventReceiptCell(r, 'CI')}</td>}
+                    {isCategoryActive('ricevuta_pagamento_ce') && <td className="p-0">{renderEventReceiptCell(r, 'CE')}</td>}
                     {categories.filter(category => !category.system && category.active).map(category => renderCustomCategoryCell(r, category))}
 
                     {/* Colonna Documenti Personalizzati & Azioni Caricamento AI per Persona */}
@@ -757,7 +759,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
         <DialogContent className="sm:max-w-[560px] max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Gestione categorie documentali</DialogTitle><DialogDescription>Le categorie già collegate alle funzioni del reparto sono protette. Puoi aggiungere categorie personalizzate, disattivarle o rimuoverle.</DialogDescription></DialogHeader>
           <div className="flex gap-2"><Input value={newCategoryLabel} onChange={event => setNewCategoryLabel(event.target.value)} placeholder="Es. Certificato piscina" maxLength={80}/><Button onClick={addDocumentCategory} disabled={categoriesLoading || !newCategoryLabel.trim()}><Plus className="w-4 h-4 mr-1"/>Aggiungi</Button></div>
-          <div className="space-y-2">{categories.map(category => <div key={category.key} className="flex items-center justify-between gap-3 rounded-lg border p-3"><div className="min-w-0"><div className="font-medium text-sm">{category.label}</div><div className="text-xs text-slate-500">{category.system ? 'Categoria di sistema · non eliminabile' : 'Categoria personalizzata'} · {category.active ? 'Attiva' : 'Disattivata'}</div></div><div className="flex items-center gap-2 shrink-0"><Button size="sm" variant="outline" disabled={category.system || categoriesLoading} onClick={() => toggleDocumentCategory(category.key)}>{category.active ? 'Disattiva' : 'Attiva'}</Button>{!category.system && <Button size="icon" variant="ghost" className="text-rose-600" disabled={categoriesLoading} onClick={() => removeDocumentCategory(category.key)}><Trash2 className="w-4 h-4"/></Button>}</div></div>)}</div>
+          <div className="space-y-2">{categories.map(category => <div key={category.key} className="flex items-center justify-between gap-3 rounded-lg border p-3"><div className="min-w-0"><div className="font-medium text-sm">{category.label}</div><div className="text-xs text-slate-500">{category.system ? 'Categoria di sistema · non eliminabile' : 'Categoria personalizzata'} · {category.active ? 'Attiva' : 'Disattivata'}</div></div><div className="flex items-center gap-2 shrink-0"><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => toggleDocumentCategory(category.key)}>{category.active ? 'Disattiva' : 'Attiva'}</Button>{!category.system && <Button size="icon" variant="ghost" className="text-rose-600" disabled={categoriesLoading} onClick={() => removeDocumentCategory(category.key)}><Trash2 className="w-4 h-4"/></Button>}</div></div>)}</div>
           <DialogFooter><Button variant="outline" onClick={() => setIsCategoriesOpen(false)}>Chiudi</Button></DialogFooter>
         </DialogContent>
       </Dialog>
