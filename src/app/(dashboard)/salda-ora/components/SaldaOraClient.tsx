@@ -28,7 +28,7 @@ import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { normalizeAnnoScout } from '@/lib/utils/payment'
-import { calculateScoutDebt, getScoutMonthsUpTo, ScoutFeeMonth } from '@/lib/utils/debts'
+import { calculateScoutDebt, getEventIdsToSettle, getScoutMonthsUpTo, ScoutFeeMonth } from '@/lib/utils/debts'
 import { getIndividualMonthlyQuotaAmount, getMonthlyQuotaAccountingDate } from '@/lib/utils/monthlyQuota'
 
 type Ragazzo = Database['public']['Tables']['ragazzi']['Row']
@@ -313,11 +313,9 @@ export default function SaldaOraClient({
       const normYear = normalizeAnnoScout(currentYear)
 
       const debtInfo = computeBoyDebt(r)
-      const dueEventIds = new Set(
-        debtInfo.unpaidEventDetails
-          .map(event => event.eventoId)
-          .filter((eventoId): eventoId is string => Boolean(eventoId))
-      )
+      const dueEventIds = debtInfo.unpaidEventDetails
+        .map(event => event.eventoId)
+        .filter((eventoId): eventoId is string => Boolean(eventoId))
 
       // Censimento: il metodo viene scritto solo quando il pagamento passa da
       // non pagato a pagato. Un semplice salvataggio non deve sovrascrivere il metodo storico.
@@ -411,11 +409,12 @@ export default function SaldaOraClient({
       const scoutParticipations = partecipazioni.filter(part =>
         part.ragazzo_id === r.id && Boolean(part.evento_id)
       )
-      for (const participation of scoutParticipations) {
-        const eventoId = participation.evento_id
-        if (!eventoId || participation.riscosso === true || !dueEventIds.has(eventoId)) continue
-        const shouldBePaid = !modalSelections.eventi.includes(eventoId)
-        if (!shouldBePaid) continue
+      const eventIdsToSettle = getEventIdsToSettle(
+        scoutParticipations,
+        dueEventIds,
+        modalSelections.eventi
+      )
+      for (const eventoId of eventIdsToSettle) {
         await syncEventoPagamento(r.id, eventoId, true, modalSelections.metodo)
       }
 
