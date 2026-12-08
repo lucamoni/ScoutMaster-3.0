@@ -314,6 +314,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
 
   const handleConfirmNewScoutFromOcr = async () => {
     if (!scanResult || !scanResult.extracted) return
+    if (selectedCategory === 'ricevuta_censimento') { toast.error('Prima crea il ragazzo, poi registra il censimento dalla sezione Censimento con la relativa ricevuta'); return }
     const ext = scanResult.extracted
 
     try {
@@ -746,7 +747,6 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                       <SelectItem value="scheda_medica_ci">Scheda Medica Campo Invernale</SelectItem>
                       <SelectItem value="partecipazione_ce">Autorizzazione Campo Estivo</SelectItem>
                       <SelectItem value="scheda_medica_ce">Scheda Medica Campo Estivo</SelectItem>
-                      <SelectItem value="quota_censimento">Quota Censimento</SelectItem>
                       <SelectItem value="ricevuta_censimento">Ricevuta Censimento</SelectItem>
                       <SelectItem value="Certificato Medico">Certificato Medico / Altro Documento</SelectItem>
                     </SelectContent>
