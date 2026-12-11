@@ -1,1 +1,1 @@
-export { default } from 'src/app/(dashboard)/panoramica/page'
+export { default } from '../../(dashboard)/panoramica/page'
