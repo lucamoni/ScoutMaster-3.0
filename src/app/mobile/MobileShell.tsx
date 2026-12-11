@@ -18,6 +18,7 @@ import {
   Compass,
 } from 'lucide-react'
 import { useState } from 'react'
+import { LogoutButton } from '@/components/layout/LogoutButton'
 
 type Props = {
   children: React.ReactNode
