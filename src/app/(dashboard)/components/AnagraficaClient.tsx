@@ -758,7 +758,7 @@ export default function AnagraficaClient({ initialData, initialPattuglie, initia
               className="h-11 rounded-xl pl-9 text-base"
             />
           </div>
-          <Select value={mobileSquadriglia} onValueChange={setMobileSquadriglia}>
+          <Select value={mobileSquadriglia} onValueChange={value => setMobileSquadriglia(value ?? 'tutte')}>
             <SelectTrigger aria-label="Filtra per squadriglia" className="h-11 rounded-xl text-base">
               <SelectValue placeholder="Tutte le squadriglie" />
             </SelectTrigger>
