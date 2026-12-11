@@ -69,7 +69,7 @@ export function parseAnnualDocument(input: unknown) {
   }
   if (typeof item.file_url !== 'string') throw new AnnualDocumentInputError('File non valido')
   const legacyMatch = item.file_url.match(/^data:(application\/pdf|image\/(?:png|jpeg|webp|gif|heic|heif));base64,([A-Za-z0-9+/]+={0,2})$/)
-  const storagePrefix = 'storage://documenti/'
+  const storagePrefix = 'storage://documenti-annuali/'
   const storagePath = item.file_url.startsWith(storagePrefix) ? item.file_url.slice(storagePrefix.length) : ''
   const [storageYear, storageBoyId, storageFileName, ...extraPath] = storagePath.split('/')
   const storageMatch = /^\d{4}-\d{4}$/.test(storageYear || '') && uuid.test(storageBoyId || '') && /^[\da-f-]{36}\.(?:pdf|png|jpe?g|webp|gif|heic|heif)$/i.test(storageFileName || '') && extraPath.length === 0
