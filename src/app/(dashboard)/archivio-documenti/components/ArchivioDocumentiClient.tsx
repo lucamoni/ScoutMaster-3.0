@@ -32,6 +32,7 @@ import {
 import { toast } from 'sonner'
 import { loadAnnualDocuments, saveAnnualDocument, deleteAnnualDocument } from '@/lib/annualDocuments'
 import { documentFileUrl } from '@/lib/annualDocumentsModel'
+import { createClient as createSupabaseBrowserClient } from '@/lib/supabase/client'
 import { LegacyDocuments } from '@/components/documents/LegacyDocuments'
 import { Database } from '@/types/database.types'
 
@@ -107,8 +108,8 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
   }
 
   const handleFileSelection = (file: File) => {
-    if (file.size === 0 || file.size > 3 * 1024 * 1024) {
-      toast.error('Il documento deve avere una dimensione massima di 3 MB')
+    if (file.size === 0 || file.size > 10 * 1024 * 1024) {
+      toast.error('Il documento deve avere una dimensione massima di 10 MB')
       return
     }
     const supportedType = file.type === 'application/pdf' || file.type.startsWith('image/') || /\.(pdf|jpe?g|png|heic|heif|webp)$/i.test(file.name)
@@ -130,18 +131,24 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
     }
 
     setIsUploading(true)
+    let uploadedPath: string | null = null
     try {
       const file = selectedFileObj
-      if (file.size === 0 || file.size > 3 * 1024 * 1024) {
-        toast.error('Il documento deve avere una dimensione massima di 3 MB')
+      if (file.size === 0 || file.size > 10 * 1024 * 1024) {
+        toast.error('Il documento deve avere una dimensione massima di 10 MB')
         return
       }
-      const base64Url = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Formato file non leggibile'))
-        reader.onerror = () => reject(reader.error || new Error('Errore lettura file'))
-        reader.readAsDataURL(file)
-      })
+      const extension = file.name.split('.').pop()?.toLowerCase() || ''
+      const mimeByExtension: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif' }
+      const mimeType = file.type || mimeByExtension[extension]
+      if (!mimeType) throw new Error('Formato non supportato: scegli un PDF o un’immagine')
+      const uploadUrlResponse = await fetch('/api/documenti-annuali/upload-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ year: currentYear, boyId: targetScoutForUpload.id, fileName: file.name, mimeType, size: file.size }) })
+      const uploadUrlResult = await uploadUrlResponse.json()
+      if (!uploadUrlResponse.ok) throw new Error(uploadUrlResult.error || 'Impossibile preparare il caricamento')
+      uploadedPath = uploadUrlResult.path
+      const { error: storageUploadError } = await createSupabaseBrowserClient().storage.from('documenti-annuali').uploadToSignedUrl(uploadUrlResult.path, uploadUrlResult.token, file, { contentType: mimeType, upsert: false })
+      if (storageUploadError) throw storageUploadError
+      const storageFileUrl = `storage://documenti-annuali/${uploadUrlResult.path}`
       const finalTitle = uploadTitolo.trim() || cleanFileNameToTitle(file.name)
 
       const amount = uploadImporto.trim() === '' ? null : Number(uploadImporto)
@@ -151,7 +158,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
           id: isCensusReceipt ? `census-${targetScoutForUpload.id}` : isEventReceipt && selectedEvent ? `camp-${selectedEvent.id}-${targetScoutForUpload.id}` : crypto.randomUUID(), ragazzo_id: targetScoutForUpload.id,
           ragazzo_nome: `${targetScoutForUpload.nome} ${targetScoutForUpload.cognome}`,
           titolo_documento: finalTitle, tipo_documento: uploadTipoDoc,
-          file_name: file.name, file_url: base64Url, mime_type: file.type,
+          file_name: file.name, file_url: storageFileUrl, mime_type: mimeType,
           created_at: new Date().toISOString(),
           ...(isEventReceipt && selectedEvent ? { evento_id: selectedEvent.id, tipo_evento: eventTypeForReceipt!, importo_pagato: amount, metodo_pagamento: uploadMetodo } : {}),
           ...(isCensusReceipt ? { importo_pagato: amount, metodo_pagamento: uploadMetodo } : {})
@@ -186,6 +193,9 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
       setUploadImporto('')
       setUploadEventoId('')
     } catch (error) {
+      if (uploadedPath && targetScoutForUpload) {
+        await fetch('/api/documenti-annuali/upload-url', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ year: currentYear, boyId: targetScoutForUpload.id, path: uploadedPath }) }).catch(() => undefined)
+      }
       toast.error(error instanceof Error ? error.message : 'Impossibile salvare il documento')
     } finally {
       setIsUploading(false)
@@ -467,7 +477,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
                 <label className="cursor-pointer flex flex-col items-center justify-center space-y-2">
                   <Upload className="w-8 h-8 text-purple-600" />
                   <span className="text-sm font-semibold text-purple-900">Seleziona File PDF o Foto</span>
-                  <span className="text-xs text-purple-700">Massimo 3 MB · PDF o immagine supportata dal dispositivo</span>
+                  <span className="text-xs text-purple-700">Massimo 10 MB · PDF o immagine supportata dal dispositivo</span>
                   <input 
                     type="file" 
                     accept="image/*,.heic,.heif,application/pdf" 
