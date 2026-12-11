@@ -1,1 +1,1 @@
-export { default } from 'src/app/(dashboard)/buonacaccia/page'
+export { default } from '../../(dashboard)/buonacaccia/page'
