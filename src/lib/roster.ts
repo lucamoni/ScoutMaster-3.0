@@ -1,7 +1,7 @@
 import { validWorkingYear } from '@/lib/utils/workingYear'
 import type { Database } from '@/types/database.types'
 export type Boy = Database['public']['Tables']['ragazzi']['Row']
-export const ROSTER_FIELDS = ['id','nome','cognome','codice_fiscale','codice_censimento','data_nascita','residenza','sesso','pattuglia','telefono_ragazzo','genitore_1_nome','genitore_1_telefono','genitore_1_email','genitore_1_codice_fiscale','genitore_2_nome','genitore_2_telefono','genitore_2_email','genitore_2_codice_fiscale','note_sanitarie','attivo','foglio_privacy_firmato','partecipazione_ci','scheda_medica_ci','partecipazione_ce','scheda_medica_ce','quota_censimento','ricevuta_censimento','importo_censimento','stati_documenti','anno_scout'] as const
+export const ROSTER_FIELDS = ['id','nome','cognome','codice_fiscale','codice_censimento','data_nascita','comune_nascita','residenza','sesso','pattuglia','telefono_ragazzo','genitore_1_nome','genitore_1_telefono','genitore_1_email','genitore_1_codice_fiscale','genitore_2_nome','genitore_2_telefono','genitore_2_email','genitore_2_codice_fiscale','note_sanitarie','attivo','foglio_privacy_firmato','partecipazione_ci','scheda_medica_ci','partecipazione_ce','scheda_medica_ce','quota_censimento','ricevuta_censimento','importo_censimento','stati_documenti','anno_scout'] as const
 const flags = new Set(['attivo','foglio_privacy_firmato','partecipazione_ci','scheda_medica_ci','partecipazione_ce','scheda_medica_ce','quota_censimento','ricevuta_censimento'])
 export const validCF = (s: string) => /^[A-Z0-9]{16}$/.test(s) || /^\d{11}$/.test(s)
 export type RosterPreview = { row: number; action: 'create' | 'update' | 'skip'; data: Record<string, unknown>; errors: string[] }
