@@ -20,7 +20,7 @@ const money = (amount: number) =>
 
 export default async function MobileCassaPage() {
   const user = await freshUser(await requireAuthenticatedUser())
-  if (getAppRole(user) === 'rs') redirect('/mobile')
+  if (getAppRole(user, process.env.ADMIN_EMAILS || '') === 'rs') redirect('/mobile')
   const supabase = await createClient()
 
   const [{ data: impostazioni }, { data: categorie }] = await Promise.all([
@@ -44,8 +44,7 @@ export default async function MobileCassaPage() {
   if (error) return <div role="alert">Errore nel caricamento della prima nota.</div>
 
   const [requests, reimbursementUsers] = await Promise.all([listRequests(user), staffOptions()])
-  const pending = pendingByUser(requests)
-  const pendingTotal = pending.reduce((total, item) => total + item.amount, 0)
+  const pendingTotal = pendingByUser(requests).reduce((total, item) => total + item.amount, 0)
   const boys = (await getAnnualBoys(currentYear, true)).map(({ id, nome, cognome }) => ({ id, nome, cognome }))
 
   return (
