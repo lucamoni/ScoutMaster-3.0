@@ -4,7 +4,7 @@ import { getAnnualBoy } from '@/lib/annualRoster/server'
 import { AnnualDocumentInputError, documentId, documentKind, documentYear, groupAnnualDocuments, parseAnnualDocument, type AnnualDocumentRecord } from '@/lib/annualDocumentsModel'
 
 export const dynamic = 'force-dynamic'
-const BUCKET = 'documenti-annuali'
+const BUCKET = 'documenti'
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
 const failure = (error: unknown) => authorizationErrorResponse(error) || reply({ error: error instanceof AnnualDocumentInputError ? error.message : 'Operazione sui documenti non riuscita. Riprova.' }, error instanceof AnnualDocumentInputError ? 400 : 500)
 function sameOrigin(request: Request) {
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
       if (error) throw error
       if (!data?.file_url) return reply({ error: 'File non trovato' }, 404)
       if (data.file_url.startsWith('storage://')) {
-        const path = data.file_url.slice('storage://documenti-annuali/'.length)
+        const path = data.file_url.slice('storage://documenti/'.length)
         if (!path || path.startsWith('/') || path.includes('..')) throw new AnnualDocumentInputError('Percorso documento non valido')
         const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(path, 60)
         if (signedError || !signed?.signedUrl) throw signedError || new Error('Documento non disponibile')
@@ -89,7 +89,7 @@ export async function DELETE(request: Request) {
     const { error } = await db.from('documenti_annuali').delete().eq('anno_scout', year).eq('kind', kind).eq('id', id)
     if (error) throw error
     if (kind === 'file' && existing?.file_url?.startsWith('storage://')) {
-      const path = existing.file_url.slice('storage://documenti-annuali/'.length)
+      const path = existing.file_url.slice('storage://documenti/'.length)
       if (path && !path.startsWith('/') && !path.includes('..')) {
         const { error: storageError } = await db.storage.from(BUCKET).remove([path])
         if (storageError) console.error('Documento eliminato dal registro ma non dallo Storage', storageError)
