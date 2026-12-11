@@ -213,9 +213,7 @@ export default function CassaClient({
 
     const metodo = normalizeMetodoDisplay(spesa.metodo)
     if (filterMetodo === 'Contanti' && metodo !== 'Contanti') return false
-    if (filterMetodo === 'Bonifico' && metodo !== 'Bonifico') return false
-    if (filterMetodo === 'Carta' && metodo !== 'Carta') return false
-    if (filterMetodo === 'Bonifico/Carta' && metodo !== 'Bonifico' && metodo !== 'Carta') return false
+    if (filterMetodo === 'Bonifico/Carta' && metodo !== 'Bonifico') return false
 
     const dataMovimento = spesa.data || ''
     if (filterDataDa && (!dataMovimento || dataMovimento < filterDataDa)) return false
@@ -924,9 +922,7 @@ export default function CassaClient({
                 <SelectContent>
                   <SelectItem value="TUTTI">Tutti i metodi</SelectItem>
                   <SelectItem value="Contanti">Contanti</SelectItem>
-                  <SelectItem value="Bonifico/Carta">Bonifico / Carta</SelectItem>
-                  <SelectItem value="Bonifico">Solo bonifico</SelectItem>
-                  <SelectItem value="Carta">Solo carta</SelectItem>
+                  <SelectItem value="Bonifico/Carta">Carta / Bonifico (conto corrente)</SelectItem>
                 </SelectContent>
               </Select>
 
