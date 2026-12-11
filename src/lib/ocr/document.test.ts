@@ -3,7 +3,7 @@ import { normalizeDocumentData } from './document'
 
 describe('normalizeDocumentData', () => {
   it('normalizes OCR text and accepts valid fields', () => {
-    expect(normalizeDocumentData({ nome: '  Luca   ', sesso: 'm', data_nascita: '2010-02-03', telefono_ragazzo: '+39 333 1234567', codice_fiscale: 'RSSMRA10A01H501U', scheda_medica_ci: true })).toMatchObject({ nome: 'Luca', sesso: 'M', data_nascita: '2010-02-03', telefono_ragazzo: '393331234567', codice_fiscale: 'RSSMRA10A01H501U', scheda_medica_ci: true })
+    expect(normalizeDocumentData({ nome: '  Luca   ', sesso: 'm', data_nascita: '2010-02-03', comune_nascita: ' Firenze ', telefono_ragazzo: '+39 333 1234567', codice_fiscale: 'RSSMRA10A01H501U', scheda_medica_ci: true })).toMatchObject({ nome: 'Luca', sesso: 'M', data_nascita: '2010-02-03', comune_nascita: 'Firenze', telefono_ragazzo: '393331234567', codice_fiscale: 'RSSMRA10A01H501U', scheda_medica_ci: true })
   })
 
   it('accepts Italian dates and tax codes with OCR separators', () => {
