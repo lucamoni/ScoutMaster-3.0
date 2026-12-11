@@ -6,7 +6,7 @@ import {
   ArrowUpRight, CalendarDays, CheckCircle2, Home, Menu, Users, Wallet,
   X, FileText, Banknote, ClipboardCheck, Compass, LayoutDashboard,
   AlertTriangle, FileSpreadsheet, ShieldCheck, FolderArchive, Bell,
-  Settings, Download, Globe, ScanLine,
+  Settings, Download, Globe,
 } from 'lucide-react'
 import { useState } from 'react'
 import { LogoutButton } from '@/components/layout/LogoutButton'
