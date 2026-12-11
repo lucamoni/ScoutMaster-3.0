@@ -1,1 +1,1 @@
-export { default } from 'src/app/(dashboard)/report/bilancio-agesci/page'
+export { default } from '../../../(dashboard)/report/bilancio-agesci/page'
