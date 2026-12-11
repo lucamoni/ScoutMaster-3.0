@@ -243,6 +243,7 @@ export type Database = {
           codice_fiscale: string | null
           cognome: string
           data_nascita: string | null
+          comune_nascita: string | null
           foglio_privacy_firmato: boolean | null
           partecipazione_ci: boolean | null
           scheda_medica_ci: boolean | null
@@ -274,6 +275,7 @@ export type Database = {
           codice_fiscale?: string | null
           cognome: string
           data_nascita?: string | null
+          comune_nascita?: string | null
           foglio_privacy_firmato?: boolean | null
           partecipazione_ci?: boolean | null
           scheda_medica_ci?: boolean | null
@@ -305,6 +307,7 @@ export type Database = {
           codice_fiscale?: string | null
           cognome?: string
           data_nascita?: string | null
+          comune_nascita?: string | null
           foglio_privacy_firmato?: boolean | null
           partecipazione_ci?: boolean | null
           scheda_medica_ci?: boolean | null
