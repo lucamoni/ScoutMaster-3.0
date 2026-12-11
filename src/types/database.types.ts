@@ -484,6 +484,7 @@ export type Database = {
       anticipi_capi: { Row: import('@/lib/staffAdvances/model').StaffExpense; Insert: import('@/lib/staffAdvances/model').StaffExpense; Update: Partial<import('@/lib/staffAdvances/model').StaffExpense>; Relationships: [] }
       quote_anticipi_capi: { Row: import('@/lib/staffAdvances/model').StaffQuota; Insert: import('@/lib/staffAdvances/model').StaffQuota; Update: Partial<import('@/lib/staffAdvances/model').StaffQuota>; Relationships: [] }
       restituzioni_capi: { Row: import('@/lib/staffAdvances/model').StaffReturn; Insert: import('@/lib/staffAdvances/model').StaffReturn; Update: Partial<import('@/lib/staffAdvances/model').StaffReturn>; Relationships: [] }
+      richieste_restituzioni_capi: { Row: import('@/lib/staffAdvances/model').StaffReturnRequest; Insert: Omit<import('@/lib/staffAdvances/model').StaffReturnRequest, 'stato' | 'validated_by' | 'validated_by_name' | 'validated_at' | 'return_id' | 'created_at'> & { stato?: string; validated_by?: string | null; validated_by_name?: string | null; validated_at?: string | null; return_id?: string | null; created_at?: string }; Update: Partial<import('@/lib/staffAdvances/model').StaffReturnRequest>; Relationships: [] }
       rimborsi: {
         Row: import('@/lib/reimbursements/model').Reimbursement & {file_path:string|null;fingerprint:string;validated_by:string|null;cancelled_by:string|null;cancelled_at:string|null}
         Insert: {id:string;created_by:string;created_by_name:string;beneficiary_id:string;beneficiary_name:string;anno_scout:string;data_spesa:string;importo:number;categoria:string;momento_anno:string;note?:string;file_path?:string|null;file_name?:string|null;fingerprint:string}
@@ -560,6 +561,8 @@ export type Database = {
     Functions: {
       create_staff_advance: {Args:{p_actor:string;p_actor_name:string;p_expense:Json;p_shares:Json};Returns:string}
       record_staff_return: {Args:{p_id:string;p_quota:string;p_actor:string;p_actor_name:string;p_amount:number;p_date:string;p_method:string};Returns:string}
+      request_staff_return: {Args:{p_id:string;p_quota:string;p_actor:string;p_actor_name:string;p_amount:number;p_date:string;p_method:string};Returns:string}
+      review_staff_return_request: {Args:{p_id:string;p_actor:string;p_actor_name:string;p_approve:boolean};Returns:string}
       confirm_reimbursement: {Args:{p_id:string;p_actor:string;p_actor_name:string;p_date:string;p_method:string};Returns:string}
 
       reset_year_data: { Args: { p_year: string; p_target: string }; Returns: Json }
