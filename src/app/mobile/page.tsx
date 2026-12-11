@@ -10,16 +10,16 @@ import {
 const staffActions = [
   { href: '/mobile/presenze', title: 'Presenze e uscite', description: 'Gestisci eventi e partecipanti', icon: CalendarDays, tone: 'bg-blue-50 text-blue-800' },
   { href: '/mobile/pagamenti', title: 'Pagamenti', description: 'Registra quote e saldi', icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-800' },
-  { href: '/anagrafica', title: 'Anagrafica', description: 'Ragazzi, contatti e documenti', icon: Users, tone: 'bg-violet-50 text-violet-800' },
+  { href: '/mobile/anagrafica', title: 'Anagrafica', description: 'Ragazzi, contatti e documenti', icon: Users, tone: 'bg-violet-50 text-violet-800' },
   { href: '/mobile/cassa', title: 'Cassa e spese', description: 'Movimenti, filtri e saldi', icon: Wallet, tone: 'bg-amber-50 text-amber-900' },
   { href: '/mobile/ricevute', title: 'Ricevute', description: 'Genera e consulta ricevute', icon: FileText, tone: 'bg-rose-50 text-rose-800' },
 ]
 
 const rsActions = [
-  { href: '/riunioni-reparto', title: 'Presenze riunioni', description: 'Consulta e registra presenze', icon: ClipboardCheck, tone: 'bg-blue-50 text-blue-800' },
-  { href: '/buonacaccia', title: 'BuonaCaccia', description: 'Attività e informazioni', icon: Compass, tone: 'bg-emerald-50 text-emerald-800' },
-  { href: '/cassa/rimborsi', title: 'I miei rimborsi', description: 'Consulta le tue richieste', icon: Wallet, tone: 'bg-amber-50 text-amber-900' },
-  { href: '/cassa/anticipi-capi', title: 'Le mie restituzioni', description: 'Consulta le quote che ti riguardano', icon: Banknote, tone: 'bg-violet-50 text-violet-800' },
+  { href: '/mobile/riunioni-reparto', title: 'Presenze riunioni', description: 'Consulta e registra presenze', icon: ClipboardCheck, tone: 'bg-blue-50 text-blue-800' },
+  { href: '/mobile/buonacaccia', title: 'BuonaCaccia', description: 'Attività e informazioni', icon: Compass, tone: 'bg-emerald-50 text-emerald-800' },
+  { href: '/mobile/cassa/rimborsi', title: 'I miei rimborsi', description: 'Consulta le tue richieste', icon: Wallet, tone: 'bg-amber-50 text-amber-900' },
+  { href: '/mobile/cassa/anticipi-capi', title: 'Le mie restituzioni', description: 'Consulta le quote che ti riguardano', icon: Banknote, tone: 'bg-violet-50 text-violet-800' },
 ]
 
 export default async function MobileHomePage() {
@@ -60,7 +60,7 @@ export default async function MobileHomePage() {
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
         <p className="text-sm font-bold text-slate-900">Versione mobile in sviluppo</p>
-        <p className="mt-1 text-xs leading-5 text-slate-600">Le nuove pagine riutilizzano servizi, permessi e regole contabili del gestionale. Desktop resta separato e invariato.</p>
+        <p className="mt-1 text-xs leading-5 text-slate-600">Le schermate mantengono le funzioni e i permessi del gestionale. La versione desktop resta separata e invariata.</p>
         <Link href="/" className="mt-3 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-[#002B49]">Apri gestionale desktop <ArrowRight className="h-4 w-4" /></Link>
       </section>
     </div>
