@@ -562,8 +562,8 @@ export default function CassaClient({
           <DialogFooter><Button variant="outline" disabled={deletingMovements} onClick={() => setDeleteTargets([])}>Annulla</Button><Button variant="destructive" disabled={deletingMovements} onClick={confirmDeleteMovements}>{deletingMovements ? 'Eliminazione…' : 'Conferma eliminazione'}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-      <div className="flex flex-wrap justify-end gap-2"><Link href="/cassa/anticipi-capi" className="inline-flex items-center rounded-lg border px-3 py-2 text-sm">Da restituire alla cassa</Link><Link href="/cassa/rimborsi" className="inline-flex items-center rounded-lg border px-3 py-2 text-sm">Spese anticipate / rimborsi</Link>
-        <Link href="/cassa/archivio" className="inline-flex items-center gap-2 rounded-md border bg-white px-3 py-2 text-sm"><Paperclip className="h-4 w-4" /> <span className="sm:hidden">Archivio scontrini</span><span className="hidden sm:inline">Archivio scontrini e file</span></Link></div>
+      <div className="flex flex-wrap justify-end gap-2"><Link href={pathname.startsWith('/mobile') ? '/mobile/cassa/anticipi-capi' : '/cassa/anticipi-capi'} className="inline-flex items-center rounded-lg border px-3 py-2 text-sm">Da restituire alla cassa</Link><Link href={pathname.startsWith('/mobile') ? '/mobile/cassa/rimborsi' : '/cassa/rimborsi'} className="inline-flex items-center rounded-lg border px-3 py-2 text-sm">Spese anticipate / rimborsi</Link>
+        <Link href={pathname.startsWith('/mobile') ? '/mobile/cassa/archivio' : '/cassa/archivio'} className="inline-flex items-center gap-2 rounded-md border bg-white px-3 py-2 text-sm"><Paperclip className="h-4 w-4" /> <span className="sm:hidden">Archivio scontrini</span><span className="hidden sm:inline">Archivio scontrini e file</span></Link></div>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-4" aria-label="Riepilogo saldi">
         <Card className="col-span-2 gap-1 py-3 md:col-span-1 md:gap-4 md:py-4 bg-purple-50 border-purple-200 shadow-sm">
           <CardHeader className="px-3 md:px-4"><CardTitle className="text-xs md:text-lg text-purple-800">Saldo totale</CardTitle></CardHeader>
@@ -610,7 +610,7 @@ export default function CassaClient({
           {canManageSettings && (<Button
             variant="outline" 
             className="flex-1 md:flex-none border-purple-200 text-purple-700 hover:bg-purple-50"
-            onClick={() => { window.location.href = '/impostazioni' }}
+            onClick={() => { window.location.href = pathname.startsWith('/mobile') ? '/mobile/impostazioni' : '/impostazioni' }}
           >
             <Settings2 className="mr-2 h-4 w-4" /> Importa Sheets
           </Button>)}
