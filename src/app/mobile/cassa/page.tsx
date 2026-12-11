@@ -55,7 +55,7 @@ export default async function MobileCassaPage() {
         <p className="text-xs text-slate-500">Prima nota anno scout {currentYear} · 1 ottobre – 30 settembre</p>
       </header>
 
-      <Link href="/cassa/rimborsi" className="block rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm">
+      <Link href="/mobile/cassa/rimborsi" className="block rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm">
         <strong>Spese anticipate da rimborsare: {money(pendingTotal)}</strong>
         <span className="mt-1 block text-xs">Apri richieste · Tutti gli anni · Escluse dai saldi fino alla conferma.</span>
       </Link>
