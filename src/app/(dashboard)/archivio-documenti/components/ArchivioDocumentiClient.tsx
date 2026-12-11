@@ -267,14 +267,14 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
       </div>
 
       {/* SCHEDE ESPLORATORI - DIVISO PER PERSONA */}
-      <div className="mb-2 flex items-center justify-between gap-2 text-xs text-slate-500">
+      {isMobileRoute && <div className="mb-2 flex items-center justify-between gap-2 text-xs text-slate-500">
         <span>{filteredRagazzi.length} {filteredRagazzi.length === 1 ? 'esploratore trovato' : 'esploratori trovati'}</span>
         {(searchTerm || selectedPattuglia !== 'TUTTE') && <Button type="button" variant="ghost" size="sm" className="h-9 px-2 text-xs" onClick={() => { setSearchTerm(''); setSelectedPattuglia('TUTTE') }}>Azzera filtri</Button>}
-      </div>
+      </div>}
       {filteredRagazzi.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+        isMobileRoute ? <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
           Nessun esploratore corrisponde alla ricerca. Prova a cambiare nome o squadriglia.
-        </div>
+        </div> : null
       ) : <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {filteredRagazzi.map(r => {
           const personFiles = archivedFiles.filter(f => f.ragazzo_id === r.id)
