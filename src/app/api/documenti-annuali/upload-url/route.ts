@@ -16,6 +16,16 @@ const MIME_EXTENSIONS: Record<string, string[]> = {
   'image/heif': ['heif'],
 }
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
+async function ensurePrivateBucket() {
+  const storage = createAdminClient().storage
+  const options = { public: false, fileSizeLimit: '10MB', allowedMimeTypes: Object.keys(MIME_EXTENSIONS) }
+  const { error: createError } = await storage.createBucket(BUCKET, options)
+  if (createError) {
+    if (!/already exists|duplicate/i.test(createError.message)) throw createError
+    const { error: updateError } = await storage.updateBucket(BUCKET, options)
+    if (updateError) throw updateError
+  }
+}
 function sameOrigin(request: Request) {
   if (request.headers.get('sec-fetch-site') === 'cross-site' || (request.headers.get('origin') && request.headers.get('origin') !== new URL(request.url).origin)) throw new Error('Richiesta non consentita')
 }
