@@ -1,4 +1,7 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { createClient } from '@/lib/supabase/server'
+import { getAppRole } from '@/lib/security/roles'
 import {
   ArrowRight,
   CalendarDays,
@@ -28,14 +31,14 @@ const rsActions = [
   { href: '/cassa/anticipi-capi', title: 'Le mie restituzioni', description: 'Consulta le quote che ti riguardano', icon: Banknote, tone: 'bg-violet-50 text-violet-800' },
 ]
 
-export default async function MobileHomePage({
-  searchParams,
-}: {
-  searchParams: Promise<{}>
-}) {
-  void searchParams
-  // The mobile layout passes role context through a dedicated data attribute.
-  // Role-specific navigation is enforced again by the existing destination routes.
+export default async function MobileHomePage() {
+  const supabase = await createClient()
+  const { data, error } = await supabase.auth.getClaims()
+  const user = data?.claims as { email?: string; app_metadata?: Record<string, unknown> } | undefined
+  const role = user ? getAppRole(user, process.env.ADMIN_EMAILS || '') : null
+  if (error || !user || !role) redirect('/login')
+  const actions = role === 'rs' ? rsActions : staffActions
+
   return (
     <div className="space-y-6">
       <section className="overflow-hidden rounded-3xl bg-[#002B49] p-5 text-white shadow-lg shadow-blue-950/10">
@@ -56,7 +59,7 @@ export default async function MobileHomePage({
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          {staffActions.map(({ href, title, description, icon: Icon, tone }) => (
+          {actions.map(({ href, title, description, icon: Icon, tone }) => (
             <Link key={href} href={href} className="group flex min-h-36 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition active:scale-[0.98] hover:border-slate-300 hover:shadow-md">
               <span className={`flex h-11 w-11 items-center justify-center rounded-2xl ${tone}`}>
                 <Icon className="h-5 w-5" />
