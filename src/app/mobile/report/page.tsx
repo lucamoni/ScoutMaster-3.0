@@ -1,1 +1,1 @@
-export { default } from 'src/app/(dashboard)/report/page'
+export { default } from '../../(dashboard)/report/page'
