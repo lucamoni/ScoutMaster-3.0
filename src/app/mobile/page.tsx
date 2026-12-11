@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getAppRole } from '@/lib/security/roles'
 import {
   ArrowRight, CalendarDays, CheckCircle2, FileText, Users,
-  Wallet, Banknote, ClipboardCheck, Compass,
+  Wallet, Banknote, ClipboardCheck, Compass, ScanLine,
 } from 'lucide-react'
 
 const staffActions = [
@@ -12,6 +12,7 @@ const staffActions = [
   { href: '/mobile/pagamenti', title: 'Pagamenti', description: 'Registra quote e saldi', icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-800' },
   { href: '/mobile/anagrafica', title: 'Anagrafica', description: 'Ragazzi, contatti e documenti', icon: Users, tone: 'bg-violet-50 text-violet-800' },
   { href: '/mobile/cassa', title: 'Cassa e spese', description: 'Movimenti, filtri e saldi', icon: Wallet, tone: 'bg-amber-50 text-amber-900' },
+  { href: '/mobile/cassa/ocr', title: 'Scansiona scontrino', description: 'Fotografa e leggi una spesa', icon: ScanLine, tone: 'bg-cyan-50 text-cyan-900' },
   { href: '/mobile/ricevute', title: 'Ricevute', description: 'Genera e consulta ricevute', icon: FileText, tone: 'bg-rose-50 text-rose-800' },
 ]
 
@@ -59,7 +60,7 @@ export default async function MobileHomePage() {
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
-        <p className="text-sm font-bold text-slate-900">Versione mobile in sviluppo</p>
+        <p className="text-sm font-bold text-slate-900">Tutte le funzioni, sempre a portata di mano</p>
         <p className="mt-1 text-xs leading-5 text-slate-600">Le schermate mantengono le funzioni e i permessi del gestionale. La versione desktop resta separata e invariata.</p>
         <Link href="/" className="mt-3 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-[#002B49]">Apri gestionale desktop <ArrowRight className="h-4 w-4" /></Link>
       </section>
