@@ -68,9 +68,14 @@ export function parseAnnualDocument(input: unknown) {
     return { year, kind, id, boyId: item.ragazzo_id, fileUrl: null, data: { ragazzo_id: item.ragazzo_id, doc_id: id, titolo: text(item.titolo, 'Titolo'), consegnato: item.consegnato, anno_scout: year } }
   }
   if (typeof item.file_url !== 'string') throw new AnnualDocumentInputError('File non valido')
-  const match = item.file_url.match(/^data:(application\/pdf|image\/(?:png|jpeg|webp|gif|heic|heif));base64,([A-Za-z0-9+/]+={0,2})$/)
-  if (!match || match[2].length % 4 !== 0) throw new AnnualDocumentInputError('Carica un PDF o una foto PNG, JPEG, WebP, GIF o HEIC')
-  if (match[2].length > 4 * 1024 * 1024) throw new AnnualDocumentInputError('Il documento supera 3 MB. Riduci la dimensione del file prima del caricamento')
+  const legacyMatch = item.file_url.match(/^data:(application\/pdf|image\/(?:png|jpeg|webp|gif|heic|heif));base64,([A-Za-z0-9+/]+={0,2})$/)
+  const storagePrefix = 'storage://documenti-annuali/'
+  const storagePath = item.file_url.startsWith(storagePrefix) ? item.file_url.slice(storagePrefix.length) : ''
+  const [storageYear, storageBoyId, storageFileName, ...extraPath] = storagePath.split('/')
+  const storageMatch = /^\d{4}-\d{4}$/.test(storageYear || '') && uuid.test(storageBoyId || '') && /^[\da-f-]{36}\.(?:pdf|png|jpe?g|webp|gif|heic|heif)$/i.test(storageFileName || '') && extraPath.length === 0
+  if (!legacyMatch && !storageMatch) throw new AnnualDocumentInputError('Carica un PDF o una foto PNG, JPEG, WebP, GIF o HEIC')
+  if (legacyMatch && (legacyMatch[2].length % 4 !== 0 || legacyMatch[2].length > 4 * 1024 * 1024)) throw new AnnualDocumentInputError('Documento precedente non valido')
+  if (storageMatch && typeof item.mime_type !== 'string') throw new AnnualDocumentInputError('Tipo di file non valido')
   const createdAt = typeof item.created_at === 'string' && !Number.isNaN(Date.parse(item.created_at)) ? item.created_at : new Date().toISOString()
   const tipoDocumento = text(item.tipo_documento, 'Categoria')
   const eventoId = item.evento_id == null ? null : text(item.evento_id, 'Evento', 36)
@@ -82,5 +87,5 @@ export function parseAnnualDocument(input: unknown) {
   if (importo !== null && (!Number.isFinite(importo) || importo < 0 || importo > 100000)) throw new AnnualDocumentInputError('Importo ricevuta non valido')
   const metodo = item.metodo_pagamento == null ? null : item.metodo_pagamento
   if (metodo !== null && metodo !== 'Contanti' && metodo !== 'Bonifico' && metodo !== 'Carta') throw new AnnualDocumentInputError('Metodo di pagamento non valido')
-  return { year, kind, id, boyId: item.ragazzo_id, fileUrl: item.file_url, data: { id, ragazzo_id: item.ragazzo_id, ragazzo_nome: text(item.ragazzo_nome, 'Nome ragazzo'), titolo_documento: text(item.titolo_documento, 'Titolo'), tipo_documento: tipoDocumento, file_name: text(item.file_name, 'Nome file'), mime_type: match[1], created_at: createdAt, anno_scout: year, ...(eventoId ? { evento_id: eventoId } : {}), ...(tipoEvento ? { tipo_evento: tipoEvento } : {}), ...(importo !== null ? { importo_pagato: importo } : {}), ...(metodo ? { metodo_pagamento: metodo } : {}) } }
+  return { year, kind, id, boyId: item.ragazzo_id, fileUrl: item.file_url, data: { id, ragazzo_id: item.ragazzo_id, ragazzo_nome: text(item.ragazzo_nome, 'Nome ragazzo'), titolo_documento: text(item.titolo_documento, 'Titolo'), tipo_documento: tipoDocumento, file_name: text(item.file_name, 'Nome file'), mime_type: legacyMatch?.[1] || item.mime_type as string, created_at: createdAt, anno_scout: year, ...(eventoId ? { evento_id: eventoId } : {}), ...(tipoEvento ? { tipo_evento: tipoEvento } : {}), ...(importo !== null ? { importo_pagato: importo } : {}), ...(metodo ? { metodo_pagamento: metodo } : {}) } }
 }

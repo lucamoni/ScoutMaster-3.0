@@ -610,7 +610,7 @@ export default function UsciteClient({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="Contanti" className="text-xs">Tutti Contanti</SelectItem>
-              <SelectItem value="Bonifico" className="text-xs">Tutti Bonifico</SelectItem>
+              <SelectItem value="Bonifico" className="text-xs">Tutti Carta / Bonifico</SelectItem>
             </SelectContent>
           </Select>
 
@@ -675,11 +675,11 @@ export default function UsciteClient({
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">Metodo Pag.</Label>
-                    <Select value={formData.metodo_pagamento} onValueChange={v => setFormData({...formData, metodo_pagamento: v || 'Contanti'})}>
+                    <Select value={toCanonicalMetodo(formData.metodo_pagamento) === 'Contanti' ? 'Contanti' : 'Bonifico'} onValueChange={v => setFormData({...formData, metodo_pagamento: v || 'Contanti'})}>
                       <SelectTrigger className="h-8 text-xs min-w-[100px]"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="Contanti">Contanti</SelectItem>
-                        <SelectItem value="Bonifico">Bonifico</SelectItem>
+                        <SelectItem value="Bonifico">Carta / Bonifico</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -778,13 +778,13 @@ export default function UsciteClient({
                       >
                         {allPaidForEvent ? '💵 Pagati' : 'Pagati'}
                       </button>
-                      <Select value={toCanonicalMetodo(e.metodo_pagamento)} onValueChange={(val) => val && bulkUpdatePartecipazioni({ ragazziIds: ragazzi.map(r => r.id), eventiIds: [e.id], metodoPagamento: val as 'Contanti' | 'Bonifico' })}>
+                      <Select value={toCanonicalMetodo(e.metodo_pagamento) === 'Contanti' ? 'Contanti' : 'Bonifico'} onValueChange={(val) => val && bulkUpdatePartecipazioni({ ragazziIds: ragazzi.map(r => r.id), eventiIds: [e.id], metodoPagamento: val as 'Contanti' | 'Bonifico' })}>
                         <SelectTrigger className="h-5 w-14 text-[9px] px-1 border-slate-200 bg-white font-medium">
                           <SelectValue placeholder="Metodo" />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="Contanti" className="text-[10px]">💵 Contanti</SelectItem>
-                          <SelectItem value="Bonifico" className="text-[10px]">🏦 Bonifico</SelectItem>
+                          <SelectItem value="Bonifico" className="text-[10px]">🏦 Carta / Bonifico</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -889,7 +889,7 @@ export default function UsciteClient({
                                 className="h-4 w-4 touch-min"
                               />
                               <Select
-                                value={toCanonicalMetodo(p?.metodo_pagamento || e.metodo_pagamento)}
+                                value={toCanonicalMetodo(p?.metodo_pagamento || e.metodo_pagamento) === 'Contanti' ? 'Contanti' : 'Bonifico'}
                                 onValueChange={(val) => updatePartecipazione(r.id, e.id, 'metodo_pagamento', val)}
                               >
                                 <SelectTrigger className="h-5 w-14 text-[9px] px-1 border-0 shadow-none bg-transparent font-medium">
@@ -897,7 +897,7 @@ export default function UsciteClient({
                                 </SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value="Contanti" className="text-[10px]">💵 Contanti</SelectItem>
-                                  <SelectItem value="Bonifico" className="text-[10px]">🏦 Bonifico</SelectItem>
+                                  <SelectItem value="Bonifico" className="text-[10px]">🏦 Carta / Bonifico</SelectItem>
                                 </SelectContent>
                               </Select>
                             </div>
@@ -978,12 +978,12 @@ export default function UsciteClient({
                       </div>
 
                       <div className="grid grid-cols-2 gap-2 pt-1">
-                        {/* Selettore Presenza Tattile */}
+                        {/* Selettore presenza */}
                         <Select
                           value={p?.stato_presenza || 'Assente'}
                           onValueChange={(val) => updatePartecipazione(r.id, e.id, 'stato_presenza', val)}
                         >
-                          <SelectTrigger className={cn("h-10 text-xs px-2.5 rounded-xl font-bold transition-all border min-h-[44px]", 
+                          <SelectTrigger className={cn("h-11 text-xs px-2.5 rounded-xl font-bold transition-all border min-h-[44px]", 
                             isPresent 
                               ? isPendolare
                                 ? "bg-amber-500 text-white border-amber-600"
@@ -999,7 +999,7 @@ export default function UsciteClient({
                           </SelectContent>
                         </Select>
 
-                        {/* Pulsante Quota Pagata Tattile */}
+                        {/* Stato pagamento */}
                         <button
                           type="button"
                           onClick={() => updatePartecipazione(r.id, e.id, 'riscosso', !isPaid)}
@@ -1012,6 +1012,41 @@ export default function UsciteClient({
                         >
                           {isPaid ? '✓ Pagato' : 'Non Pagato'}
                         </button>
+                      </div>
+
+                      {/* Metodo e quota individuali: disponibili anche nella vista smartphone */}
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="min-w-0 space-y-1">
+                          <span className="block text-[10px] font-semibold text-slate-500">Metodo pagamento</span>
+                          <Select
+                            value={toCanonicalMetodo(p?.metodo_pagamento || e.metodo_pagamento) === 'Contanti' ? 'Contanti' : 'Bonifico'}
+                            onValueChange={(val) => updatePartecipazione(r.id, e.id, 'metodo_pagamento', val)}
+                          >
+                            <SelectTrigger className="h-11 min-h-[44px] w-full rounded-xl bg-white px-2 text-xs">
+                              <SelectValue placeholder="Metodo" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Contanti">💵 Contanti</SelectItem>
+                              <SelectItem value="Bonifico">🏦 Carta / Bonifico</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="min-w-0 space-y-1">
+                          <label className="block text-[10px] font-semibold text-slate-500">Quota individuale (€)</label>
+                          <Input
+                            type="number"
+                            min="0"
+                            step="0.5"
+                            inputMode="decimal"
+                            placeholder={String(e.quota_standard ?? '')}
+                            value={p?.quota_dovuta !== null && p?.quota_dovuta !== undefined ? p.quota_dovuta : ''}
+                            onChange={(event) => {
+                              const value = event.target.value === '' ? null : Number(event.target.value)
+                              updatePartecipazione(r.id, e.id, 'quota_dovuta', value)
+                            }}
+                            className="h-11 min-h-[44px] rounded-xl bg-white px-2 text-sm font-semibold tabular-nums"
+                          />
+                        </div>
                       </div>
                     </div>
                   )
@@ -1029,7 +1064,7 @@ export default function UsciteClient({
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1"><Label>Quota effettivamente pagata (€)</Label><Input type="number" min="0" step="0.01" value={receiptTarget?.amount || ''} onChange={event => setReceiptTarget(prev => prev ? { ...prev, amount: event.target.value } : prev)} /></div>
-            <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={receiptTarget?.method || 'Bonifico'} onValueChange={value => setReceiptTarget(prev => prev ? { ...prev, method: (value || 'Bonifico') as 'Contanti' | 'Bonifico' } : prev)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Bonifico</SelectItem></SelectContent></Select></div>
+            <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={receiptTarget?.method || 'Bonifico'} onValueChange={value => setReceiptTarget(prev => prev ? { ...prev, method: (value || 'Bonifico') as 'Contanti' | 'Bonifico' } : prev)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Carta / Bonifico</SelectItem></SelectContent></Select></div>
             <div className="space-y-1"><Label>Ricevuta / contabile (PDF o foto)</Label><Input type="file" accept="image/*,application/pdf" onChange={event => setReceiptFile(event.target.files?.[0] || null)} /></div>
           </div>
           <DialogFooter><Button variant="outline" onClick={() => setReceiptTarget(null)} disabled={savingReceipt}>Annulla</Button><Button onClick={confirmEventReceiptAndPay} disabled={savingReceipt || !receiptFile}>{savingReceipt ? 'Salvataggio…' : 'Registra pagamento e ricevuta'}</Button></DialogFooter>

@@ -2,6 +2,7 @@
 
 import { annualBoyUpdate } from '@/lib/annualRoster/client'
 import { useState, useEffect } from 'react'
+import { usePathname } from 'next/navigation'
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -31,6 +32,7 @@ import {
 import { toast } from 'sonner'
 import { loadAnnualDocuments, saveAnnualDocument, deleteAnnualDocument } from '@/lib/annualDocuments'
 import { documentFileUrl } from '@/lib/annualDocumentsModel'
+import { createClient as createSupabaseBrowserClient } from '@/lib/supabase/client'
 import { LegacyDocuments } from '@/components/documents/LegacyDocuments'
 import { Database } from '@/types/database.types'
 
@@ -55,6 +57,8 @@ interface ArchivedDocumentFile {
 }
 
 export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEventi = [] }: { initialRagazzi: Ragazzo[]; currentYear: string; initialEventi?: Evento[] }) {
+  const pathname = usePathname()
+  const isMobileRoute = pathname.startsWith('/mobile')
   const [ragazzi, setRagazzi] = useState<Ragazzo[]>(initialRagazzi)
   const [archivedFiles, setArchivedFiles] = useState<ArchivedDocumentFile[]>([])
   const [legacyFiles, setLegacyFiles] = useState<ArchivedDocumentFile[]>([])
@@ -74,7 +78,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
   const [isUploading, setIsUploading] = useState(false)
   const [uploadEventoId, setUploadEventoId] = useState('')
   const [uploadImporto, setUploadImporto] = useState('')
-  const [uploadMetodo, setUploadMetodo] = useState<'Contanti' | 'Bonifico' | 'Carta'>('Bonifico')
+  const [uploadMetodo, setUploadMetodo] = useState<'Contanti' | 'Bonifico'>('Bonifico')
   const isCensusReceipt = uploadTipoDoc === 'ricevuta_censimento'
   const isEventReceipt = uploadTipoDoc === 'ricevuta_pagamento_ci' || uploadTipoDoc === 'ricevuta_pagamento_ce'
   const selectedEvent = initialEventi.find(event => event.id === uploadEventoId)
@@ -87,7 +91,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
     setIsUploadOpen(false); setTargetScoutForUpload(null); setSelectedFileObj(null)
     loadAnnualDocuments(currentYear).then(data => {
       if (active) { setArchivedFiles(data.archivedFiles); setLegacyFiles(data.legacyFiles) }
-    }).catch(() => { if (active) setDocumentsError('Impossibile caricare i documenti. Ricarica la pagina prima di modificarli.') })
+    }).catch(() => { if (active) setDocumentsError('Impossibile caricare i documenti-annuali. Ricarica la pagina prima di modificarli.') })
     return () => { active = false }
   }, [currentYear])
 
@@ -104,6 +108,15 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
   }
 
   const handleFileSelection = (file: File) => {
+    if (file.size === 0 || file.size > 10 * 1024 * 1024) {
+      toast.error('Il documento deve avere una dimensione massima di 10 MB')
+      return
+    }
+    const supportedType = file.type === 'application/pdf' || file.type.startsWith('image/') || /\.(pdf|jpe?g|png|heic|heif|webp)$/i.test(file.name)
+    if (!supportedType) {
+      toast.error('Formato non supportato: scegli un PDF o un’immagine')
+      return
+    }
     setSelectedFileObj(file)
     if (!uploadImporto.trim() && targetScoutForUpload) setUploadImporto('')
     if (!uploadTitolo.trim()) {
@@ -118,18 +131,24 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
     }
 
     setIsUploading(true)
+    let uploadedPath: string | null = null
     try {
       const file = selectedFileObj
-      if (file.size === 0 || file.size > 3 * 1024 * 1024) {
-        toast.error('Il documento deve avere una dimensione massima di 3 MB')
+      if (file.size === 0 || file.size > 10 * 1024 * 1024) {
+        toast.error('Il documento deve avere una dimensione massima di 10 MB')
         return
       }
-      const base64Url = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Formato file non leggibile'))
-        reader.onerror = () => reject(reader.error || new Error('Errore lettura file'))
-        reader.readAsDataURL(file)
-      })
+      const extension = file.name.split('.').pop()?.toLowerCase() || ''
+      const mimeByExtension: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif' }
+      const mimeType = mimeByExtension[extension] || file.type
+      if (!mimeType) throw new Error('Formato non supportato: scegli un PDF o un’immagine')
+      const uploadUrlResponse = await fetch('/api/documenti-annuali/upload-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ year: currentYear, boyId: targetScoutForUpload.id, fileName: file.name, mimeType, size: file.size }) })
+      const uploadUrlResult = await uploadUrlResponse.json()
+      if (!uploadUrlResponse.ok) throw new Error(uploadUrlResult.error || 'Impossibile preparare il caricamento')
+      uploadedPath = uploadUrlResult.path
+      const { error: storageUploadError } = await createSupabaseBrowserClient().storage.from('documenti-annuali').uploadToSignedUrl(uploadUrlResult.path, uploadUrlResult.token, file, { contentType: mimeType, upsert: false })
+      if (storageUploadError) throw storageUploadError
+      const storageFileUrl = `storage://documenti-annuali/${uploadUrlResult.path}`
       const finalTitle = uploadTitolo.trim() || cleanFileNameToTitle(file.name)
 
       const amount = uploadImporto.trim() === '' ? null : Number(uploadImporto)
@@ -139,7 +158,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
           id: isCensusReceipt ? `census-${targetScoutForUpload.id}` : isEventReceipt && selectedEvent ? `camp-${selectedEvent.id}-${targetScoutForUpload.id}` : crypto.randomUUID(), ragazzo_id: targetScoutForUpload.id,
           ragazzo_nome: `${targetScoutForUpload.nome} ${targetScoutForUpload.cognome}`,
           titolo_documento: finalTitle, tipo_documento: uploadTipoDoc,
-          file_name: file.name, file_url: base64Url, mime_type: file.type,
+          file_name: file.name, file_url: storageFileUrl, mime_type: mimeType,
           created_at: new Date().toISOString(),
           ...(isEventReceipt && selectedEvent ? { evento_id: selectedEvent.id, tipo_evento: eventTypeForReceipt!, importo_pagato: amount, metodo_pagamento: uploadMetodo } : {}),
           ...(isCensusReceipt ? { importo_pagato: amount, metodo_pagamento: uploadMetodo } : {})
@@ -174,6 +193,9 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
       setUploadImporto('')
       setUploadEventoId('')
     } catch (error) {
+      if (uploadedPath && targetScoutForUpload) {
+        await fetch('/api/documenti-annuali/upload-url', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ year: currentYear, boyId: targetScoutForUpload.id, path: uploadedPath }) }).catch(() => undefined)
+      }
       toast.error(error instanceof Error ? error.message : 'Impossibile salvare il documento')
     } finally {
       setIsUploading(false)
@@ -218,18 +240,18 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
             Archivio Documenti Diviso per Esploratore
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Anno scout {currentYear.replace('-', '/')} · ogni persona ha la sua scheda con i documenti di questo anno.
+            Anno scout {currentYear.replace('-', '/')} · ogni persona ha la sua scheda con i documenti-annuali di questo anno.
           </p>
         </div>
       </div>
 
       {/* Barra Filtri ed Ricerca Persone */}
-      <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs">
+      <div className={`flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs ${isMobileRoute ? 'p-3' : ''}`}>
         <div className="flex flex-wrap gap-2 flex-1">
           {/* Filtro Squadriglia */}
           <div className="w-full sm:w-56">
             <Select value={selectedPattuglia} onValueChange={(value) => setSelectedPattuglia(value ?? 'TUTTE')}>
-              <SelectTrigger className="h-9 text-xs">
+              <SelectTrigger className="h-11 text-base">
                 <SelectValue placeholder="Tutte le Squadriglie" />
               </SelectTrigger>
               <SelectContent>
@@ -249,13 +271,21 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
             placeholder="Cerca esploratore per nome..." 
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
-            className="pl-9 h-9 text-xs bg-white"
+            className={isMobileRoute ? "pl-9 h-11 text-base bg-white" : "pl-9 h-9 text-xs bg-white"}
           />
         </div>
       </div>
 
       {/* SCHEDE ESPLORATORI - DIVISO PER PERSONA */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      {isMobileRoute && <div className="mb-2 flex items-center justify-between gap-2 text-xs text-slate-500">
+        <span>{filteredRagazzi.length} {filteredRagazzi.length === 1 ? 'esploratore trovato' : 'esploratori trovati'}</span>
+        {(searchTerm || selectedPattuglia !== 'TUTTE') && <Button type="button" variant="ghost" size="sm" className="h-9 px-2 text-xs" onClick={() => { setSearchTerm(''); setSelectedPattuglia('TUTTE') }}>Azzera filtri</Button>}
+      </div>}
+      {filteredRagazzi.length === 0 ? (
+        isMobileRoute ? <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+          Nessun esploratore corrisponde alla ricerca. Prova a cambiare nome o squadriglia.
+        </div> : null
+      ) : <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {filteredRagazzi.map(r => {
           const personFiles = archivedFiles.filter(f => f.ragazzo_id === r.id)
 
@@ -346,11 +376,11 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
             </Card>
           )
         })}
-      </div>
+      </div>}
 
       {/* MODALE VISUALIZZATORE VELOCE ANTEPRIMA DOCUMENTO */}
       <Dialog open={!!previewFile} onOpenChange={(open) => !open && setPreviewFile(null)}>
-        <DialogContent className="sm:max-w-[800px] h-[85vh] flex flex-col p-0 overflow-hidden">
+        <DialogContent className={isMobileRoute ? "h-[90dvh] max-h-[90dvh] w-[calc(100%-1rem)] max-w-[800px] flex flex-col p-0 overflow-hidden" : "sm:max-w-[800px] h-[85vh] flex flex-col p-0 overflow-hidden"}>
           <DialogHeader className="p-4 bg-purple-900 text-white flex flex-row items-center justify-between">
             <div>
               <DialogTitle className="text-base font-bold flex items-center gap-2 text-white">
@@ -395,7 +425,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
 
       {/* MODALE CARICAMENTO DOCUMENTO DEDICATO ALLA PERSONA */}
       <Dialog open={isUploadOpen} onOpenChange={setIsUploadOpen}>
-        <DialogContent className="sm:max-w-[480px]">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[480px]">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-purple-900 flex items-center gap-2">
               <Upload className="w-5 h-5" /> Aggiungi Documento a {targetScoutForUpload?.nome} {targetScoutForUpload?.cognome}
@@ -409,7 +439,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
             <div className="space-y-1">
               <Label>Tipo Documento</Label>
               <Select value={uploadTipoDoc} onValueChange={(value) => { const next = value ?? 'foglio_privacy_firmato'; setUploadTipoDoc(next); if (next === 'ricevuta_pagamento_ci' || next === 'ricevuta_pagamento_ce') setUploadMetodo('Bonifico') }}>
-                <SelectTrigger className="h-9 text-xs">
+                <SelectTrigger className={isMobileRoute ? "h-11 text-base" : "h-9 text-xs"}>
                   <SelectValue placeholder="Tipo Documento" />
                 </SelectTrigger>
                 <SelectContent>
@@ -425,9 +455,9 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
             </div>
 
             {(isCensusReceipt || isEventReceipt) && <div className="grid grid-cols-2 gap-3">
-              {isEventReceipt && <div className="col-span-2 space-y-1"><Label>Evento</Label><Select value={uploadEventoId} onValueChange={value => setUploadEventoId(value || '')}><SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Seleziona il campo" /></SelectTrigger><SelectContent>{initialEventi.filter(event => event.tipo_evento?.toUpperCase() === eventTypeForReceipt).map(event => <SelectItem key={event.id} value={event.id}>{event.nome_evento}</SelectItem>)}</SelectContent></Select></div>}
-              <div className="space-y-1"><Label>Quota pagata (€)</Label><Input type="number" min="0" step="0.01" value={uploadImporto} onChange={event => setUploadImporto(event.target.value)} className="h-9" placeholder="Importo effettivo" /></div>
-              <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={uploadMetodo} onValueChange={value => setUploadMetodo((value || 'Bonifico') as 'Contanti' | 'Bonifico' | 'Carta')}><SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Bonifico</SelectItem>{isCensusReceipt && <SelectItem value="Carta">Carta</SelectItem>}</SelectContent></Select></div>
+              {isEventReceipt && <div className="col-span-2 space-y-1"><Label>Evento</Label><Select value={uploadEventoId} onValueChange={value => setUploadEventoId(value || '')}><SelectTrigger className={isMobileRoute ? "h-11 text-base" : "h-9 text-xs"}><SelectValue placeholder="Seleziona il campo" /></SelectTrigger><SelectContent>{initialEventi.filter(event => event.tipo_evento?.toUpperCase() === eventTypeForReceipt).map(event => <SelectItem key={event.id} value={event.id}>{event.nome_evento}</SelectItem>)}</SelectContent></Select></div>}
+              <div className="space-y-1"><Label>Quota pagata (€)</Label><Input type="number" inputMode="decimal" min="0" step="0.01" value={uploadImporto} onChange={event => setUploadImporto(event.target.value)} className="h-11 text-base" placeholder="Importo effettivo" /></div>
+              <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={uploadMetodo} onValueChange={value => setUploadMetodo((value || 'Bonifico') as 'Contanti' | 'Bonifico')}><SelectTrigger className={isMobileRoute ? "h-11 text-base" : "h-9 text-xs"}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Carta / Bonifico</SelectItem></SelectContent></Select></div>
               <p className="col-span-2 text-[11px] text-muted-foreground">Il pagamento verrà registrato una sola volta nella Cassa Reparto e collegato al ragazzo{isEventReceipt ? ' e all’evento selezionato' : ''}.</p>
             </div>}
 
@@ -446,10 +476,11 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
               ) : (
                 <label className="cursor-pointer flex flex-col items-center justify-center space-y-2">
                   <Upload className="w-8 h-8 text-purple-600" />
-                  <span className="text-xs font-semibold text-purple-900">Seleziona File PDF o Foto</span>
+                  <span className="text-sm font-semibold text-purple-900">Seleziona File PDF o Foto</span>
+                  <span className="text-xs text-purple-700">Massimo 10 MB · PDF o immagine supportata dal dispositivo</span>
                   <input 
                     type="file" 
-                    accept="image/*,application/pdf" 
+                    accept="image/*,.heic,.heif,application/pdf" 
                     className="hidden" 
                     onChange={e => {
                       if (e.target.files?.[0]) handleFileSelection(e.target.files[0])
@@ -463,16 +494,16 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
               <div className="space-y-1">
                 <Label>Titolo Assegnato al Documento</Label>
                 <Input 
-                  value={uploadTipoDoc}
+                  value={uploadTitolo}
                   onChange={e => setUploadTitolo(e.target.value)}
-                  placeholder="Nome Titolo"
-                  className="h-9"
+                  placeholder="Nome documento"
+                  className="h-11 text-base"
                 />
               </div>
             )}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className={isMobileRoute ? "sticky bottom-0 -mx-6 border-t bg-white px-6 py-3" : undefined}>
             <Button variant="outline" size="sm" onClick={() => setIsUploadOpen(false)}>Annulla</Button>
             {selectedFileObj && (
               <Button 

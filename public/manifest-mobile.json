@@ -1,0 +1,27 @@
+{
+  "id": "/mobile",
+  "name": "ScoutMaster Mobile",
+  "short_name": "ScoutMaster",
+  "description": "Interfaccia mobile del gestionale ScoutMaster",
+  "lang": "it",
+  "start_url": "/mobile",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F8FAFC",
+  "theme_color": "#002B49",
+  "icons": [
+    {
+      "src": "/icon-192-v2.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512-v2.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

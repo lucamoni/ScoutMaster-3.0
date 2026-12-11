@@ -20,7 +20,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Camera, Plus, Trash2, Settings2, Pencil, Check, X, Loader2, Receipt, Paperclip, Filter, Search, ChevronDown } from 'lucide-react'
-import { useSearchParams, useRouter } from 'next/navigation'
+import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog'
 import { toast } from 'sonner'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -143,17 +143,18 @@ export default function CassaClient({
 
   const searchParams = useSearchParams()
   const router = useRouter()
+  const pathname = usePathname()
 
   // Auto-open scanner from query parameter
   useEffect(() => {
     if (searchParams?.get('scan') === 'true') {
       const timer = setTimeout(() => {
         setIsScannerOpen(true)
-        window.history.replaceState({}, '', '/cassa')
+        window.history.replaceState({}, '', pathname)
       }, 0)
       return () => clearTimeout(timer)
     }
-  }, [searchParams])
+  }, [searchParams, pathname])
 
   // Subiscrizione Supabase Realtime per registro_spese
   useEffect(() => {
@@ -187,7 +188,7 @@ export default function CassaClient({
   }, [supabase, startDate, endDate, router])
 
   // Alias per compatibilità UI display
-  const normalizeMetodoDisplay = toCanonicalMetodo
+  const normalizeMetodoDisplay = (metodo?: string | null) => toCanonicalMetodo(metodo) === 'Contanti' ? 'Contanti' : 'Bonifico'
 
   // Census payments stay recorded but affect cash accounting only by explicit opt-in.
   const cassaSpese = spese.filter(
@@ -212,9 +213,7 @@ export default function CassaClient({
 
     const metodo = normalizeMetodoDisplay(spesa.metodo)
     if (filterMetodo === 'Contanti' && metodo !== 'Contanti') return false
-    if (filterMetodo === 'Bonifico' && metodo !== 'Bonifico') return false
-    if (filterMetodo === 'Carta' && metodo !== 'Carta') return false
-    if (filterMetodo === 'Bonifico/Carta' && metodo !== 'Bonifico' && metodo !== 'Carta') return false
+    if (filterMetodo === 'Bonifico/Carta' && metodo !== 'Bonifico') return false
 
     const dataMovimento = spesa.data || ''
     if (filterDataDa && (!dataMovimento || dataMovimento < filterDataDa)) return false
@@ -498,6 +497,7 @@ export default function CassaClient({
         fileToAnalyze,
         categorie.map(c => c.nome),
         preview => setScannerPreviewBlob(preview),
+        pathname.startsWith('/mobile') ? 1280 : 1600,
       )
       
       setOcrData(data)
@@ -561,8 +561,8 @@ export default function CassaClient({
           <DialogFooter><Button variant="outline" disabled={deletingMovements} onClick={() => setDeleteTargets([])}>Annulla</Button><Button variant="destructive" disabled={deletingMovements} onClick={confirmDeleteMovements}>{deletingMovements ? 'Eliminazione…' : 'Conferma eliminazione'}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-      <div className="flex flex-wrap justify-end gap-2"><Link href="/cassa/anticipi-capi" className="inline-flex items-center rounded-lg border px-3 py-2 text-sm">Da restituire alla cassa</Link><Link href="/cassa/rimborsi" className="inline-flex items-center rounded-lg border px-3 py-2 text-sm">Spese anticipate / rimborsi</Link>
-        <Link href="/cassa/archivio" className="inline-flex items-center gap-2 rounded-md border bg-white px-3 py-2 text-sm"><Paperclip className="h-4 w-4" /> <span className="sm:hidden">Archivio scontrini</span><span className="hidden sm:inline">Archivio scontrini e file</span></Link></div>
+      <div className="flex flex-wrap justify-end gap-2"><Link href={pathname.startsWith('/mobile') ? '/mobile/cassa/anticipi-capi' : '/cassa/anticipi-capi'} className="inline-flex items-center rounded-lg border px-3 py-2 text-sm">Da restituire alla cassa</Link><Link href={pathname.startsWith('/mobile') ? '/mobile/cassa/rimborsi' : '/cassa/rimborsi'} className="inline-flex items-center rounded-lg border px-3 py-2 text-sm">Spese anticipate / rimborsi</Link>
+        <Link href={pathname.startsWith('/mobile') ? '/mobile/cassa/archivio' : '/cassa/archivio'} className="inline-flex items-center gap-2 rounded-md border bg-white px-3 py-2 text-sm"><Paperclip className="h-4 w-4" /> <span className="sm:hidden">Archivio scontrini</span><span className="hidden sm:inline">Archivio scontrini e file</span></Link></div>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-4" aria-label="Riepilogo saldi">
         <Card className="col-span-2 gap-1 py-3 md:col-span-1 md:gap-4 md:py-4 bg-purple-50 border-purple-200 shadow-sm">
           <CardHeader className="px-3 md:px-4"><CardTitle className="text-xs md:text-lg text-purple-800">Saldo totale</CardTitle></CardHeader>
@@ -609,7 +609,7 @@ export default function CassaClient({
           {canManageSettings && (<Button
             variant="outline" 
             className="flex-1 md:flex-none border-purple-200 text-purple-700 hover:bg-purple-50"
-            onClick={() => { window.location.href = '/impostazioni' }}
+            onClick={() => { window.location.href = pathname.startsWith('/mobile') ? '/mobile/impostazioni' : '/impostazioni' }}
           >
             <Settings2 className="mr-2 h-4 w-4" /> Importa Sheets
           </Button>)}
@@ -650,12 +650,11 @@ export default function CassaClient({
               <div className="grid grid-cols-2 gap-4">
                 {(!!editingSpesa || formData.tipo_movimento === 'ENTRATA' || funding === 'UNIT') && <div className="space-y-2">
                   <Label>Metodo usato dal reparto</Label>
-                  <Select disabled={!editingSpesa && formData.tipo_movimento === 'USCITA' && funding !== 'UNIT'} value={formData.metodo || ''} onValueChange={v => setFormData({...formData, metodo: v || ''})}>
+                  <Select disabled={!editingSpesa && formData.tipo_movimento === 'USCITA' && funding !== 'UNIT'} value={normalizeMetodoDisplay(formData.metodo)} onValueChange={v => setFormData({...formData, metodo: v || ''})}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="Contanti">Contanti</SelectItem>
-                      <SelectItem value="Carta">Carta</SelectItem>
-                      <SelectItem value="Bonifico">Bonifico</SelectItem>
+                      <SelectItem value="Bonifico">Carta / Bonifico</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>}
@@ -832,12 +831,11 @@ export default function CassaClient({
                         </div>
                         {funding === 'UNIT' && <div className="space-y-2">
                           <Label>Metodo usato dal reparto</Label>
-                          <Select disabled={funding !== 'UNIT'} value={formData.metodo || ''} onValueChange={v => setFormData({...formData, metodo: v || ''})}>
+                          <Select disabled={funding !== 'UNIT'} value={normalizeMetodoDisplay(formData.metodo)} onValueChange={v => setFormData({...formData, metodo: v || ''})}>
                             <SelectTrigger><SelectValue /></SelectTrigger>
                             <SelectContent>
                               <SelectItem value="Contanti">Contanti</SelectItem>
-                              <SelectItem value="Carta">Carta</SelectItem>
-                              <SelectItem value="Bonifico">Bonifico</SelectItem>
+                              <SelectItem value="Bonifico">Carta / Bonifico</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>}
@@ -924,9 +922,7 @@ export default function CassaClient({
                 <SelectContent>
                   <SelectItem value="TUTTI">Tutti i metodi</SelectItem>
                   <SelectItem value="Contanti">Contanti</SelectItem>
-                  <SelectItem value="Bonifico/Carta">Bonifico / Carta</SelectItem>
-                  <SelectItem value="Bonifico">Solo bonifico</SelectItem>
-                  <SelectItem value="Carta">Solo carta</SelectItem>
+                  <SelectItem value="Bonifico/Carta">Carta / Bonifico (conto corrente)</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -1033,8 +1029,7 @@ export default function CassaClient({
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="Contanti" className="text-xs">Contanti</SelectItem>
-                      <SelectItem value="Bonifico" className="text-xs">Bonifico</SelectItem>
-                      <SelectItem value="Carta" className="text-xs">Carta</SelectItem>
+                      <SelectItem value="Bonifico" className="text-xs">Carta / Bonifico</SelectItem>
                     </SelectContent>
                   </Select>
                 </TableCell>

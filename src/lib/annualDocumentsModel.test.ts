@@ -38,7 +38,7 @@ it('separa i byte dal JSON di elenco e rifiuta contenuti attivi o richieste trop
   expect(parsed.fileUrl).toBe(file.file_url)
   expect(parsed.data).not.toHaveProperty('file_url')
   expect(() => parseAnnualDocument({ year: '2025-2026', kind: 'file', item: { ...file, file_url: 'data:text/html;base64,AAAA' } })).toThrow('PDF')
-  expect(() => parseAnnualDocument({ year: '2025-2026', kind: 'file', item: { ...file, file_url: `data:application/pdf;base64,${'A'.repeat(4 * 1024 * 1024 + 4)}` } })).toThrow('3 MB')
+  expect(() => parseAnnualDocument({ year: '2025-2026', kind: 'file', item: { ...file, file_url: `data:application/pdf;base64,${'A'.repeat(4 * 1024 * 1024 + 4)}` } })).toThrow('Documento precedente')
 })
 
 
@@ -80,16 +80,15 @@ it('accepts card as a census receipt payment method', () => {
 
 
 it('normalizes the former quota_censimento label to the single ricevuta_censimento category', () => {
-  const oldReceipt = {
+  const oldReceiptId = '60b8e529-da3d-4e88-93a0-18742dd0f4be'
+  const oldReceipt: Record<string, unknown> = {
     ...file,
-    id: '60b8e529-da3d-4e88-93a0-18742dd0f4be',
+    id: oldReceiptId,
     tipo_documento: 'quota_censimento',
     titolo_documento: 'Quota Censimento',
-    importo_pagato: undefined,
-    metodo_pagamento: undefined,
   }
   const records: AnnualDocumentRecord[] = [
-    { anno_scout: '2026-2027', kind: 'file', id: oldReceipt.id, dati: oldReceipt },
+    { anno_scout: '2026-2027', kind: 'file', id: oldReceiptId, dati: oldReceipt },
   ]
   const grouped = groupAnnualDocuments(records, '2026-2027')
   expect(grouped.archivedFiles).toHaveLength(1)
@@ -102,4 +101,16 @@ it('normalizes the former quota_censimento label to the single ricevuta_censimen
   expect(grouped.archivedFiles[0]).not.toHaveProperty('metodo_pagamento')
   expect(records[0].dati).toMatchObject({ tipo_documento: 'quota_censimento' })
   expect(groupAnnualDocuments(records, '2026-2027').archivedFiles[0].tipo_documento).toBe('ricevuta_censimento')
+})
+
+it('accepts a private Storage reference for files up to the upload API limit', () => {
+  const storageUrl = `storage://documenti-annuali/2026-2027/${boyId}/11111111-2222-4333-8444-555555555555.pdf`
+  const parsed = parseAnnualDocument({
+    year: '2026-2027',
+    kind: 'file',
+    item: { ...file, file_url: storageUrl, mime_type: 'application/pdf' },
+  })
+  expect(parsed.fileUrl).toBe(storageUrl)
+  expect(parsed.data).not.toHaveProperty('file_url')
+  expect(parsed.data).toHaveProperty('mime_type', 'application/pdf')
 })
