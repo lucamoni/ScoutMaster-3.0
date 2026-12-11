@@ -126,5 +126,8 @@ BEGIN
   END IF;
   RETURN next_snapshot;
 END;
-$function$
+$function$;
+UPDATE public.ragazzi_anni
+SET snapshot = snapshot || '{"comune_nascita": null}'::jsonb
+WHERE NOT (snapshot ? 'comune_nascita');
 COMMIT;
