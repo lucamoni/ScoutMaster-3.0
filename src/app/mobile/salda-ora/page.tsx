@@ -1,1 +1,1 @@
-export { default } from 'src/app/(dashboard)/salda-ora/page'
+export { default } from '../../(dashboard)/salda-ora/page'
