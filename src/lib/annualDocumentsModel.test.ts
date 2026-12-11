@@ -38,7 +38,7 @@ it('separa i byte dal JSON di elenco e rifiuta contenuti attivi o richieste trop
   expect(parsed.fileUrl).toBe(file.file_url)
   expect(parsed.data).not.toHaveProperty('file_url')
   expect(() => parseAnnualDocument({ year: '2025-2026', kind: 'file', item: { ...file, file_url: 'data:text/html;base64,AAAA' } })).toThrow('PDF')
-  expect(() => parseAnnualDocument({ year: '2025-2026', kind: 'file', item: { ...file, file_url: `data:application/pdf;base64,${'A'.repeat(4 * 1024 * 1024 + 4)}` } })).toThrow('3 MB')
+  expect(() => parseAnnualDocument({ year: '2025-2026', kind: 'file', item: { ...file, file_url: `data:application/pdf;base64,${'A'.repeat(4 * 1024 * 1024 + 4)}` } })).toThrow('Documento precedente')
 })
 
 
@@ -102,4 +102,16 @@ it('normalizes the former quota_censimento label to the single ricevuta_censimen
   expect(grouped.archivedFiles[0]).not.toHaveProperty('metodo_pagamento')
   expect(records[0].dati).toMatchObject({ tipo_documento: 'quota_censimento' })
   expect(groupAnnualDocuments(records, '2026-2027').archivedFiles[0].tipo_documento).toBe('ricevuta_censimento')
+})
+
+it('accepts a private Storage reference for files up to the upload API limit', () => {
+  const storageUrl = `storage://documenti-annuali/2026-2027/${boyId}/11111111-2222-4333-8444-555555555555.pdf`
+  const parsed = parseAnnualDocument({
+    year: '2026-2027',
+    kind: 'file',
+    item: { ...file, file_url: storageUrl, mime_type: 'application/pdf' },
+  })
+  expect(parsed.fileUrl).toBe(storageUrl)
+  expect(parsed.data).not.toHaveProperty('file_url')
+  expect(parsed.data).toHaveProperty('mime_type', 'application/pdf')
 })
