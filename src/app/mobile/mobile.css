@@ -68,7 +68,6 @@
 }
 .mobile-app :where(.flex-wrap) { row-gap: .5rem; }
 .mobile-app :where(.whitespace-nowrap) { white-space: nowrap; }
-.mobile-app :where(.fixed.inset-0) { padding: .5rem; }
 .mobile-app :where([data-slot="card"]) { min-width: 0; }
 .mobile-app :where(label) { line-height: 1.35; }
 .mobile-app :where(input[type="checkbox"], input[type="radio"]) { width: 1.15rem; height: 1.15rem; flex: 0 0 auto; }
