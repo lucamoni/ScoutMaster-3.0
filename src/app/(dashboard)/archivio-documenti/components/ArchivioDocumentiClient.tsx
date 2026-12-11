@@ -140,7 +140,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
       }
       const extension = file.name.split('.').pop()?.toLowerCase() || ''
       const mimeByExtension: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif' }
-      const mimeType = file.type || mimeByExtension[extension]
+      const mimeType = mimeByExtension[extension] || file.type
       if (!mimeType) throw new Error('Formato non supportato: scegli un PDF o un’immagine')
       const uploadUrlResponse = await fetch('/api/documenti-annuali/upload-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ year: currentYear, boyId: targetScoutForUpload.id, fileName: file.name, mimeType, size: file.size }) })
       const uploadUrlResult = await uploadUrlResponse.json()
