@@ -7,7 +7,6 @@ import {
   CalendarDays,
   CheckCircle2,
   FileText,
-  ScanLine,
   Users,
   Wallet,
   Banknote,
@@ -19,8 +18,7 @@ const staffActions = [
   { href: '/mobile/presenze', title: 'Presenze e uscite', description: 'Gestisci eventi e partecipanti', icon: CalendarDays, tone: 'bg-blue-50 text-blue-800' },
   { href: '/mobile/pagamenti', title: 'Pagamenti', description: 'Registra quote e saldi', icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-800' },
   { href: '/anagrafica', title: 'Anagrafica', description: 'Ragazzi, contatti e documenti', icon: Users, tone: 'bg-violet-50 text-violet-800' },
-  { href: '/cassa', title: 'Cassa e spese', description: 'Movimenti e situazione economica', icon: Wallet, tone: 'bg-amber-50 text-amber-900' },
-  { href: '/cassa/ocr', title: 'Scansiona scontrino', description: 'Fotografa e registra una spesa', icon: ScanLine, tone: 'bg-cyan-50 text-cyan-900' },
+  { href: '/mobile/cassa', title: 'Cassa e scontrini', description: 'Movimenti, spese e scansione ricevute', icon: Wallet, tone: 'bg-amber-50 text-amber-900' },
   { href: '/ricevute', title: 'Ricevute', description: 'Consulta ricevute e versamenti', icon: FileText, tone: 'bg-rose-50 text-rose-800' },
 ]
 
@@ -74,7 +72,7 @@ export default async function MobileHomePage() {
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
         <p className="text-sm font-bold text-slate-900">Prima versione mobile</p>
-        <p className="mt-1 text-xs leading-5 text-slate-600">Questa è la nuova area mobile isolata. I collegamenti aprono i moduli esistenti: nelle prossime fasi porteremo anche quelle schermate nella nuova interfaccia, senza duplicare dati o regole contabili.</p>
+        <p className="mt-1 text-xs leading-5 text-slate-600">Le schermate operative riutilizzano le regole del gestionale attuale. I dati restano condivisi, senza duplicare contabilità o registrazioni.</p>
         <Link href="/" className="mt-3 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-[#002B49]">
           Apri gestionale desktop <ArrowRight className="h-4 w-4" />
         </Link>
