@@ -91,7 +91,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
     setIsUploadOpen(false); setTargetScoutForUpload(null); setSelectedFileObj(null)
     loadAnnualDocuments(currentYear).then(data => {
       if (active) { setArchivedFiles(data.archivedFiles); setLegacyFiles(data.legacyFiles) }
-    }).catch(() => { if (active) setDocumentsError('Impossibile caricare i documenti. Ricarica la pagina prima di modificarli.') })
+    }).catch(() => { if (active) setDocumentsError('Impossibile caricare i documenti-annuali. Ricarica la pagina prima di modificarli.') })
     return () => { active = false }
   }, [currentYear])
 
@@ -142,13 +142,13 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
       const mimeByExtension: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif' }
       const mimeType = mimeByExtension[extension] || file.type
       if (!mimeType) throw new Error('Formato non supportato: scegli un PDF o un’immagine')
-      const uploadUrlResponse = await fetch('/api/documenti/upload-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ year: currentYear, boyId: targetScoutForUpload.id, fileName: file.name, mimeType, size: file.size }) })
+      const uploadUrlResponse = await fetch('/api/documenti-annuali/upload-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ year: currentYear, boyId: targetScoutForUpload.id, fileName: file.name, mimeType, size: file.size }) })
       const uploadUrlResult = await uploadUrlResponse.json()
       if (!uploadUrlResponse.ok) throw new Error(uploadUrlResult.error || 'Impossibile preparare il caricamento')
       uploadedPath = uploadUrlResult.path
-      const { error: storageUploadError } = await createSupabaseBrowserClient().storage.from('documenti').uploadToSignedUrl(uploadUrlResult.path, uploadUrlResult.token, file, { contentType: mimeType, upsert: false })
+      const { error: storageUploadError } = await createSupabaseBrowserClient().storage.from('documenti-annuali').uploadToSignedUrl(uploadUrlResult.path, uploadUrlResult.token, file, { contentType: mimeType, upsert: false })
       if (storageUploadError) throw storageUploadError
-      const storageFileUrl = `storage://documenti/${uploadUrlResult.path}`
+      const storageFileUrl = `storage://documenti-annuali/${uploadUrlResult.path}`
       const finalTitle = uploadTitolo.trim() || cleanFileNameToTitle(file.name)
 
       const amount = uploadImporto.trim() === '' ? null : Number(uploadImporto)
@@ -194,7 +194,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
       setUploadEventoId('')
     } catch (error) {
       if (uploadedPath && targetScoutForUpload) {
-        await fetch('/api/documenti/upload-url', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ year: currentYear, boyId: targetScoutForUpload.id, path: uploadedPath }) }).catch(() => undefined)
+        await fetch('/api/documenti-annuali/upload-url', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ year: currentYear, boyId: targetScoutForUpload.id, path: uploadedPath }) }).catch(() => undefined)
       }
       toast.error(error instanceof Error ? error.message : 'Impossibile salvare il documento')
     } finally {
@@ -240,7 +240,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
             Archivio Documenti Diviso per Esploratore
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Anno scout {currentYear.replace('-', '/')} · ogni persona ha la sua scheda con i documenti di questo anno.
+            Anno scout {currentYear.replace('-', '/')} · ogni persona ha la sua scheda con i documenti-annuali di questo anno.
           </p>
         </div>
       </div>
