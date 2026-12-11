@@ -652,7 +652,7 @@ export default function CassaClient({
               <div className="grid grid-cols-2 gap-4">
                 {(!!editingSpesa || formData.tipo_movimento === 'ENTRATA' || funding === 'UNIT') && <div className="space-y-2">
                   <Label>Metodo usato dal reparto</Label>
-                  <Select disabled={!editingSpesa && formData.tipo_movimento === 'USCITA' && funding !== 'UNIT'} value={formData.metodo || ''} onValueChange={v => setFormData({...formData, metodo: v || ''})}>
+                  <Select disabled={!editingSpesa && formData.tipo_movimento === 'USCITA' && funding !== 'UNIT'} value={normalizeMetodoDisplay(formData.metodo)} onValueChange={v => setFormData({...formData, metodo: v || ''})}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="Contanti">Contanti</SelectItem>
@@ -833,7 +833,7 @@ export default function CassaClient({
                         </div>
                         {funding === 'UNIT' && <div className="space-y-2">
                           <Label>Metodo usato dal reparto</Label>
-                          <Select disabled={funding !== 'UNIT'} value={formData.metodo || ''} onValueChange={v => setFormData({...formData, metodo: v || ''})}>
+                          <Select disabled={funding !== 'UNIT'} value={normalizeMetodoDisplay(formData.metodo)} onValueChange={v => setFormData({...formData, metodo: v || ''})}>
                             <SelectTrigger><SelectValue /></SelectTrigger>
                             <SelectContent>
                               <SelectItem value="Contanti">Contanti</SelectItem>
