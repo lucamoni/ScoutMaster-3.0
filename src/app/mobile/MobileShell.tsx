@@ -30,7 +30,7 @@ const staffLinks = [
   { href: '/mobile/presenze', label: 'Presenze', icon: CalendarDays },
   { href: '/mobile/pagamenti', label: 'Pagamenti', icon: CheckCircle2 },
   { href: '/anagrafica', label: 'Ragazzi', icon: Users },
-  { href: '/cassa', label: 'Cassa', icon: Wallet },
+  { href: '/mobile/cassa', label: 'Cassa', icon: Wallet },
 ]
 
 const rsLinks = [
@@ -41,8 +41,8 @@ const rsLinks = [
 ]
 
 const moreLinks = [
+  { href: '/mobile/cassa', label: 'Cassa e scontrini', icon: ScanLine },
   { href: '/ricevute', label: 'Ricevute pagamenti', icon: FileText },
-  { href: '/cassa/ocr', label: 'Scansiona scontrino', icon: ScanLine },
   { href: '/cassa/anticipi-capi', label: 'Restituzioni capi', icon: Banknote },
   { href: '/', label: 'Versione desktop', icon: ArrowUpRight },
 ]
