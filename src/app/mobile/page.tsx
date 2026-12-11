@@ -17,7 +17,7 @@ import {
 
 const staffActions = [
   { href: '/mobile/presenze', title: 'Presenze e uscite', description: 'Gestisci eventi e partecipanti', icon: CalendarDays, tone: 'bg-blue-50 text-blue-800' },
-  { href: '/salda-ora', title: 'Pagamenti', description: 'Registra quote e saldi', icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-800' },
+  { href: '/mobile/pagamenti', title: 'Pagamenti', description: 'Registra quote e saldi', icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-800' },
   { href: '/anagrafica', title: 'Anagrafica', description: 'Ragazzi, contatti e documenti', icon: Users, tone: 'bg-violet-50 text-violet-800' },
   { href: '/cassa', title: 'Cassa e spese', description: 'Movimenti e situazione economica', icon: Wallet, tone: 'bg-amber-50 text-amber-900' },
   { href: '/cassa/ocr', title: 'Scansiona scontrino', description: 'Fotografa e registra una spesa', icon: ScanLine, tone: 'bg-cyan-50 text-cyan-900' },
