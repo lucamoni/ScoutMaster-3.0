@@ -52,7 +52,7 @@ interface ArchivedDocumentFile {
   evento_id?: string | null
   tipo_evento?: 'CI' | 'CE' | null
   importo_pagato?: number | null
-  metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta' | null
+  metodo_pagamento?: 'Contanti' | 'Bonifico' | null
 }
 
 export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEventi = [] }: { initialRagazzi: Ragazzo[]; currentYear: string; initialEventi?: Evento[] }) {
@@ -77,7 +77,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
   const [isUploading, setIsUploading] = useState(false)
   const [uploadEventoId, setUploadEventoId] = useState('')
   const [uploadImporto, setUploadImporto] = useState('')
-  const [uploadMetodo, setUploadMetodo] = useState<'Contanti' | 'Bonifico' | 'Carta'>('Bonifico')
+  const [uploadMetodo, setUploadMetodo] = useState<'Contanti' | 'Bonifico'>('Bonifico')
   const isCensusReceipt = uploadTipoDoc === 'ricevuta_censimento'
   const isEventReceipt = uploadTipoDoc === 'ricevuta_pagamento_ci' || uploadTipoDoc === 'ricevuta_pagamento_ce'
   const selectedEvent = initialEventi.find(event => event.id === uploadEventoId)
@@ -430,7 +430,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
             {(isCensusReceipt || isEventReceipt) && <div className="grid grid-cols-2 gap-3">
               {isEventReceipt && <div className="col-span-2 space-y-1"><Label>Evento</Label><Select value={uploadEventoId} onValueChange={value => setUploadEventoId(value || '')}><SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Seleziona il campo" /></SelectTrigger><SelectContent>{initialEventi.filter(event => event.tipo_evento?.toUpperCase() === eventTypeForReceipt).map(event => <SelectItem key={event.id} value={event.id}>{event.nome_evento}</SelectItem>)}</SelectContent></Select></div>}
               <div className="space-y-1"><Label>Quota pagata (€)</Label><Input type="number" inputMode="decimal" min="0" step="0.01" value={uploadImporto} onChange={event => setUploadImporto(event.target.value)} className="h-11 text-base" placeholder="Importo effettivo" /></div>
-              <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={uploadMetodo} onValueChange={value => setUploadMetodo((value || 'Bonifico') as 'Contanti' | 'Bonifico' | 'Carta')}><SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Bonifico</SelectItem>{isCensusReceipt && <SelectItem value="Carta">Carta</SelectItem>}</SelectContent></Select></div>
+              <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={uploadMetodo} onValueChange={value => setUploadMetodo((value || 'Bonifico') as 'Contanti' | 'Bonifico')}><SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Bonifico</SelectItem></SelectContent></Select></div>
               <p className="col-span-2 text-[11px] text-muted-foreground">Il pagamento verrà registrato una sola volta nella Cassa Reparto e collegato al ragazzo{isEventReceipt ? ' e all’evento selezionato' : ''}.</p>
             </div>}
 
