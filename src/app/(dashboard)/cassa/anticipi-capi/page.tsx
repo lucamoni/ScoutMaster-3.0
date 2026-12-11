@@ -16,5 +16,7 @@ export default async function Page() {
     canManage ? advanceOptions() : Promise.resolve([]),
     listStaffShares(user).then(shares => ({ shares, error: '' })).catch(() => ({ shares: [], error: 'Impossibile leggere le quote da restituire. Riprova aggiornando la pagina.' })),
   ])
-  return <StaffAdvancesClient key={year} year={year} canManage={canManage} canReturn={user.app_metadata?.role === 'rs'} users={users} initialShares={result.shares} initialError={result.error} />
+  const isRS=user.app_metadata?.role==='rs'
+  const canRequest=!canManage&&!isRS
+  return <StaffAdvancesClient key={year} year={year} canManage={canManage} canReturn={canManage} canRequest={canRequest} users={users} initialShares={result.shares} initialError={result.error} />
 }
