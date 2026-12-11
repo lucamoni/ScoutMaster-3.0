@@ -499,6 +499,7 @@ export default function CassaClient({
         fileToAnalyze,
         categorie.map(c => c.nome),
         preview => setScannerPreviewBlob(preview),
+        pathname.startsWith('/mobile') ? 1280 : 1600,
       )
       
       setOcrData(data)
