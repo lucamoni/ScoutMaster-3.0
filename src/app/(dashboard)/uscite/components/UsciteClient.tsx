@@ -978,12 +978,12 @@ export default function UsciteClient({
                       </div>
 
                       <div className="grid grid-cols-2 gap-2 pt-1">
-                        {/* Selettore Presenza Tattile */}
+                        {/* Selettore presenza */}
                         <Select
                           value={p?.stato_presenza || 'Assente'}
                           onValueChange={(val) => updatePartecipazione(r.id, e.id, 'stato_presenza', val)}
                         >
-                          <SelectTrigger className={cn("h-10 text-xs px-2.5 rounded-xl font-bold transition-all border min-h-[44px]", 
+                          <SelectTrigger className={cn("h-11 text-xs px-2.5 rounded-xl font-bold transition-all border min-h-[44px]", 
                             isPresent 
                               ? isPendolare
                                 ? "bg-amber-500 text-white border-amber-600"
@@ -999,7 +999,7 @@ export default function UsciteClient({
                           </SelectContent>
                         </Select>
 
-                        {/* Pulsante Quota Pagata Tattile */}
+                        {/* Stato pagamento */}
                         <button
                           type="button"
                           onClick={() => updatePartecipazione(r.id, e.id, 'riscosso', !isPaid)}
@@ -1012,6 +1012,41 @@ export default function UsciteClient({
                         >
                           {isPaid ? '✓ Pagato' : 'Non Pagato'}
                         </button>
+                      </div>
+
+                      {/* Metodo e quota individuali: disponibili anche nella vista smartphone */}
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="min-w-0 space-y-1">
+                          <span className="block text-[10px] font-semibold text-slate-500">Metodo pagamento</span>
+                          <Select
+                            value={toCanonicalMetodo(p?.metodo_pagamento || e.metodo_pagamento)}
+                            onValueChange={(val) => updatePartecipazione(r.id, e.id, 'metodo_pagamento', val)}
+                          >
+                            <SelectTrigger className="h-11 min-h-[44px] w-full rounded-xl bg-white px-2 text-xs">
+                              <SelectValue placeholder="Metodo" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Contanti">💵 Contanti</SelectItem>
+                              <SelectItem value="Bonifico">🏦 Bonifico</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="min-w-0 space-y-1">
+                          <label className="block text-[10px] font-semibold text-slate-500">Quota individuale (€)</label>
+                          <Input
+                            type="number"
+                            min="0"
+                            step="0.5"
+                            inputMode="decimal"
+                            placeholder={String(e.quota_standard ?? '')}
+                            value={p?.quota_dovuta !== null && p?.quota_dovuta !== undefined ? p.quota_dovuta : ''}
+                            onChange={(event) => {
+                              const value = event.target.value === '' ? null : Number(event.target.value)
+                              updatePartecipazione(r.id, e.id, 'quota_dovuta', value)
+                            }}
+                            className="h-11 min-h-[44px] rounded-xl bg-white px-2 text-sm font-semibold tabular-nums"
+                          />
+                        </div>
                       </div>
                     </div>
                   )
