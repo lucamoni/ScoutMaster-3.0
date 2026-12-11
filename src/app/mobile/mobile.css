@@ -1,0 +1,90 @@
+/* Mobile-only presentation layer. Shared clients and business rules remain unchanged. */
+.mobile-app {
+  min-height: 100dvh;
+  overflow-x: clip;
+  background: #f8fafc;
+  color: #0f172a;
+  -webkit-tap-highlight-color: transparent;
+}
+.mobile-app main {
+  width: 100%;
+  max-width: 46rem;
+  margin-inline: auto;
+  padding-left: .75rem;
+  padding-right: .75rem;
+  padding-top: 1rem;
+  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+}
+.mobile-app main > * { min-width: 0; }
+.mobile-app :where(h1) { font-size: clamp(1.25rem, 5vw, 1.65rem); line-height: 1.2; }
+.mobile-app :where(h2) { font-size: clamp(1.05rem, 4vw, 1.3rem); line-height: 1.25; }
+.mobile-app :where(button, [role="button"], a, select) { touch-action: manipulation; }
+.mobile-app :where(button, [role="button"], input, select, textarea) { scroll-margin-block: 6rem; }
+.mobile-app :where(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), select, textarea) {
+  min-height: 2.75rem;
+  max-width: 100%;
+  font-size: 16px;
+}
+.mobile-app :where(button, [role="button"]) { min-height: 2.75rem; }
+.mobile-app :where(button:has(svg):not(:has(span)), a:has(svg):not(:has(span))) { min-width: 2.75rem; }
+.mobile-app :where(table) { min-width: 100%; }
+.mobile-app :where(.overflow-x-auto, [data-slot="table-container"]) {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.mobile-app :where([data-slot="tabs-list"]) {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: .25rem;
+  padding: .25rem;
+  scrollbar-width: thin;
+}
+.mobile-app :where([data-slot="tabs-trigger"]) {
+  flex: 0 0 auto;
+  min-height: 2.75rem;
+  white-space: nowrap;
+}
+.mobile-app :where([data-slot="dialog-content"], [role="dialog"]) {
+  width: min(calc(100vw - 1rem), 42rem);
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100dvh - 1rem - env(safe-area-inset-top));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 1.25rem;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+.mobile-app :where([data-slot="popover-content"], [data-radix-popper-content-wrapper]) { max-width: calc(100vw - 1rem); }
+.mobile-app :where(img, video, canvas, svg) { max-width: 100%; }
+.mobile-app :where(pre) { max-width: 100%; overflow-x: auto; }
+.mobile-app :where(.grid) { min-width: 0; }
+.mobile-app :where(.grid-cols-3, .grid-cols-4, .grid-cols-5, .grid-cols-6) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.mobile-app :where(.flex-wrap) { row-gap: .5rem; }
+.mobile-app :where(.whitespace-nowrap) { white-space: nowrap; }
+.mobile-app :where(.fixed.inset-0) { padding: .5rem; }
+.mobile-app :where([data-slot="card"]) { min-width: 0; }
+.mobile-app :where(label) { line-height: 1.35; }
+.mobile-app :where(input[type="checkbox"], input[type="radio"]) { width: 1.15rem; height: 1.15rem; flex: 0 0 auto; }
+.mobile-app :where(button, a) { -webkit-user-select: none; user-select: none; }
+
+@media (max-width: 380px) {
+  .mobile-app main { padding-left: .625rem; padding-right: .625rem; }
+  .mobile-app :where(.grid-cols-2) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 640px) {
+  .mobile-app main { padding-left: 1rem; padding-right: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-app *, .mobile-app *::before, .mobile-app *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
