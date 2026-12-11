@@ -20,7 +20,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Camera, Plus, Trash2, Settings2, Pencil, Check, X, Loader2, Receipt, Paperclip, Filter, Search, ChevronDown } from 'lucide-react'
-import { useSearchParams, useRouter } from 'next/navigation'
+import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog'
 import { toast } from 'sonner'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -143,17 +143,18 @@ export default function CassaClient({
 
   const searchParams = useSearchParams()
   const router = useRouter()
+  const pathname = usePathname()
 
   // Auto-open scanner from query parameter
   useEffect(() => {
     if (searchParams?.get('scan') === 'true') {
       const timer = setTimeout(() => {
         setIsScannerOpen(true)
-        window.history.replaceState({}, '', '/cassa')
+        window.history.replaceState({}, '', pathname)
       }, 0)
       return () => clearTimeout(timer)
     }
-  }, [searchParams])
+  }, [searchParams, pathname])
 
   // Subiscrizione Supabase Realtime per registro_spese
   useEffect(() => {
