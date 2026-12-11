@@ -6,7 +6,7 @@ import {
   ArrowUpRight, CalendarDays, CheckCircle2, Home, Menu, Users, Wallet,
   X, FileText, Banknote, ClipboardCheck, Compass, LayoutDashboard,
   AlertTriangle, FileSpreadsheet, ShieldCheck, FolderArchive, Bell,
-  Settings, Download, Globe,
+  Settings, Download, Globe, ScanLine,
 } from 'lucide-react'
 import { useState } from 'react'
 import { LogoutButton } from '@/components/layout/LogoutButton'
@@ -47,6 +47,7 @@ export function MobileShell({ children, userName, isRS, canManageSettings }: Pro
     { label: 'Cassa e pagamenti', items: [
       item('/mobile/pagamenti', 'Pagamenti da saldare', CheckCircle2),
       item('/mobile/cassa', 'Cassa & Spese', Wallet),
+      item('/mobile/cassa/ocr', 'Scansiona scontrino', ScanLine),
       item('/mobile/cassa/rimborsi', 'Spese anticipate e rimborsi', Wallet),
       item('/mobile/cassa/anticipi-capi', 'Da restituire alla cassa', Banknote),
       item('/mobile/cassa/archivio', 'Archivio scontrini e file', FolderArchive),
