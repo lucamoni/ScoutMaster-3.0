@@ -1,1 +1,1 @@
-export { default } from 'src/app/(dashboard)/riunioni-reparto/page'
+export { default } from '../../(dashboard)/riunioni-reparto/page'
