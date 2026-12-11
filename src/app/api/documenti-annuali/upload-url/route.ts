@@ -4,7 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { documentYear } from '@/lib/annualDocumentsModel'
 
 export const dynamic = 'force-dynamic'
-const BUCKET = 'documenti-annuali'
+const BUCKET = 'documenti'
 const MAX_FILE_SIZE = 10 * 1024 * 1024
 const MIME_EXTENSIONS: Record<string, string[]> = {
   'application/pdf': ['pdf'],
