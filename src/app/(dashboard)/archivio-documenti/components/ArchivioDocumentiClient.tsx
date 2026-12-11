@@ -2,6 +2,7 @@
 
 import { annualBoyUpdate } from '@/lib/annualRoster/client'
 import { useState, useEffect } from 'react'
+import { usePathname } from 'next/navigation'
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -55,6 +56,8 @@ interface ArchivedDocumentFile {
 }
 
 export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEventi = [] }: { initialRagazzi: Ragazzo[]; currentYear: string; initialEventi?: Evento[] }) {
+  const pathname = usePathname()
+  const isMobileRoute = pathname.startsWith('/mobile')
   const [ragazzi, setRagazzi] = useState<Ragazzo[]>(initialRagazzi)
   const [archivedFiles, setArchivedFiles] = useState<ArchivedDocumentFile[]>([])
   const [legacyFiles, setLegacyFiles] = useState<ArchivedDocumentFile[]>([])
@@ -229,7 +232,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
           {/* Filtro Squadriglia */}
           <div className="w-full sm:w-56">
             <Select value={selectedPattuglia} onValueChange={(value) => setSelectedPattuglia(value ?? 'TUTTE')}>
-              <SelectTrigger className="h-9 text-xs">
+              <SelectTrigger className="h-11 text-base">
                 <SelectValue placeholder="Tutte le Squadriglie" />
               </SelectTrigger>
               <SelectContent>
@@ -395,7 +398,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
 
       {/* MODALE CARICAMENTO DOCUMENTO DEDICATO ALLA PERSONA */}
       <Dialog open={isUploadOpen} onOpenChange={setIsUploadOpen}>
-        <DialogContent className="sm:max-w-[480px]">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[480px]">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-purple-900 flex items-center gap-2">
               <Upload className="w-5 h-5" /> Aggiungi Documento a {targetScoutForUpload?.nome} {targetScoutForUpload?.cognome}
@@ -426,7 +429,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
 
             {(isCensusReceipt || isEventReceipt) && <div className="grid grid-cols-2 gap-3">
               {isEventReceipt && <div className="col-span-2 space-y-1"><Label>Evento</Label><Select value={uploadEventoId} onValueChange={value => setUploadEventoId(value || '')}><SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Seleziona il campo" /></SelectTrigger><SelectContent>{initialEventi.filter(event => event.tipo_evento?.toUpperCase() === eventTypeForReceipt).map(event => <SelectItem key={event.id} value={event.id}>{event.nome_evento}</SelectItem>)}</SelectContent></Select></div>}
-              <div className="space-y-1"><Label>Quota pagata (€)</Label><Input type="number" min="0" step="0.01" value={uploadImporto} onChange={event => setUploadImporto(event.target.value)} className="h-9" placeholder="Importo effettivo" /></div>
+              <div className="space-y-1"><Label>Quota pagata (€)</Label><Input type="number" inputMode="decimal" min="0" step="0.01" value={uploadImporto} onChange={event => setUploadImporto(event.target.value)} className="h-11 text-base" placeholder="Importo effettivo" /></div>
               <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={uploadMetodo} onValueChange={value => setUploadMetodo((value || 'Bonifico') as 'Contanti' | 'Bonifico' | 'Carta')}><SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Bonifico</SelectItem>{isCensusReceipt && <SelectItem value="Carta">Carta</SelectItem>}</SelectContent></Select></div>
               <p className="col-span-2 text-[11px] text-muted-foreground">Il pagamento verrà registrato una sola volta nella Cassa Reparto e collegato al ragazzo{isEventReceipt ? ' e all’evento selezionato' : ''}.</p>
             </div>}
@@ -446,7 +449,8 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
               ) : (
                 <label className="cursor-pointer flex flex-col items-center justify-center space-y-2">
                   <Upload className="w-8 h-8 text-purple-600" />
-                  <span className="text-xs font-semibold text-purple-900">Seleziona File PDF o Foto</span>
+                  <span className="text-sm font-semibold text-purple-900">Seleziona File PDF o Foto</span>
+                  <span className="text-xs text-purple-700">Massimo 3 MB · PDF, JPG, PNG o HEIC supportati dal dispositivo</span>
                   <input 
                     type="file" 
                     accept="image/*,application/pdf" 
@@ -463,16 +467,16 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
               <div className="space-y-1">
                 <Label>Titolo Assegnato al Documento</Label>
                 <Input 
-                  value={uploadTipoDoc}
+                  value={uploadTitolo}
                   onChange={e => setUploadTitolo(e.target.value)}
-                  placeholder="Nome Titolo"
-                  className="h-9"
+                  placeholder="Nome documento"
+                  className="h-11 text-base"
                 />
               </div>
             )}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className={isMobileRoute ? "sticky bottom-0 -mx-6 border-t bg-white px-6 py-3" : undefined}>
             <Button variant="outline" size="sm" onClick={() => setIsUploadOpen(false)}>Annulla</Button>
             {selectedFileObj && (
               <Button 
