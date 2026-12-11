@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { getAppRole } from '@/lib/security/roles'
+import { canManageSystem, getAppRole } from '@/lib/security/roles'
 import { MobileShell } from './MobileShell'
+import './mobile.css'
 
 export const metadata: Metadata = {
   title: 'ScoutMaster Mobile',
@@ -32,5 +33,13 @@ export default async function MobileLayout({ children }: { children: React.React
       ? user.email.split('@')[0]
       : 'Utente'
 
-  return <MobileShell userName={userName} isRS={role === 'rs'}>{children}</MobileShell>
+  return (
+    <MobileShell
+      userName={userName}
+      isRS={role === 'rs'}
+      canManageSettings={role !== 'rs' && canManageSystem(role)}
+    >
+      {children}
+    </MobileShell>
+  )
 }
