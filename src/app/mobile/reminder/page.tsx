@@ -1,1 +1,1 @@
-export { default } from 'src/app/(dashboard)/reminder/page'
+export { default } from '../../(dashboard)/reminder/page'
