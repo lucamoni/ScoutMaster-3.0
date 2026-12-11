@@ -39,7 +39,8 @@ import {
   Zap,
   Camera,
   Loader2,
-  CheckCircle2
+  CheckCircle2,
+  Search
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
@@ -114,6 +115,15 @@ export default function AnagraficaClient({ initialData, initialPattuglie, initia
   const [editingId, setEditingId] = useState<string | null>(null)
   const [isSyncing, setIsSyncing] = useState(false)
   const [dbColumns, setDbColumns] = useState<Set<string>>(new Set())
+  const [mobileSearch, setMobileSearch] = useState('')
+  const [mobileSquadriglia, setMobileSquadriglia] = useState('tutte')
+  const filteredMobileRagazzi = ragazzi.filter(ragazzo => {
+    const query = mobileSearch.trim().toLocaleLowerCase('it-IT')
+    const fullName = `${ragazzo.nome || ''} ${ragazzo.cognome || ''}`.toLocaleLowerCase('it-IT')
+    const matchesSearch = !query || fullName.includes(query) || (ragazzo.pattuglia || '').toLocaleLowerCase('it-IT').includes(query)
+    const matchesSquadriglia = mobileSquadriglia === 'tutte' || ragazzo.pattuglia === mobileSquadriglia
+    return matchesSearch && matchesSquadriglia
+  })
 
   const supabase = createClient()
 
@@ -730,7 +740,44 @@ export default function AnagraficaClient({ initialData, initialPattuglie, initia
 
       {/* Mobile Cards View ("Taccuino Tecnico") */}
       <div className="md:hidden space-y-3">
-        {ragazzi.map((ragazzoItem) => {
+        <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-bold text-slate-900">Esploratori del reparto</p>
+              <p className="text-xs text-slate-500">{filteredMobileRagazzi.length} di {ragazzi.length} schede</p>
+            </div>
+            <Badge variant="secondary" className="shrink-0">{currentYear}</Badge>
+          </div>
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Input
+              value={mobileSearch}
+              onChange={event => setMobileSearch(event.target.value)}
+              placeholder="Cerca nome o squadriglia..."
+              aria-label="Cerca esploratore o squadriglia"
+              className="h-11 rounded-xl pl-9 text-base"
+            />
+          </div>
+          <Select value={mobileSquadriglia} onValueChange={setMobileSquadriglia}>
+            <SelectTrigger aria-label="Filtra per squadriglia" className="h-11 rounded-xl text-base">
+              <SelectValue placeholder="Tutte le squadriglie" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="tutte">Tutte le squadriglie</SelectItem>
+              {squadriglie.map(squadriglia => squadriglia.nome ? <SelectItem key={squadriglia.id} value={squadriglia.nome}>{squadriglia.nome}</SelectItem> : null)}
+            </SelectContent>
+          </Select>
+          {(mobileSearch || mobileSquadriglia !== 'tutte') && (
+            <Button type="button" variant="ghost" onClick={() => { setMobileSearch(''); setMobileSquadriglia('tutte') }} className="h-9 w-full text-xs text-slate-600">
+              Azzera ricerca e filtri
+            </Button>
+          )}
+        </section>
+        {filteredMobileRagazzi.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
+            Nessun esploratore trovato. Prova a cambiare ricerca o squadriglia.
+          </div>
+        ) : filteredMobileRagazzi.map((ragazzoItem) => {
           const ragazzo = ragazzoItem as any
           const badge = getSquadrigliaBadge(ragazzo.pattuglia)
           const BadgeIcon = badge.icon
