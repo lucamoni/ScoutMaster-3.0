@@ -123,9 +123,9 @@ export function MobileShell({ children, userName, isRS }: Props) {
                 </Link>
               ))}
             </div>
-            <Link href="/logout" className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-slate-100 text-sm font-semibold text-slate-700">
-              Esci da ScoutMaster
-            </Link>
+            <div className="mt-4 rounded-xl bg-[#002B49] p-1">
+              <LogoutButton />
+            </div>
           </section>
         </div>
       )}
