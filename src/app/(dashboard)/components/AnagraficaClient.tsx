@@ -5,6 +5,7 @@ import { Database } from '@/types/database.types'
 import { createClient } from '@/lib/supabase/client'
 import { annualBoyUpdate, annualBoyCreate, annualBoys } from '@/lib/annualRoster/client'
 import { ROSTER_FIELDS } from '@/lib/roster'
+import { downloadRosterWorkbook } from '@/lib/rosterWorkbook'
 import {
   Table,
   TableBody,
@@ -26,6 +27,7 @@ import {
   X, 
   MessageCircle, 
   FileSpreadsheet, 
+  Download, 
   User, 
   HeartPulse, 
   Compass, 
@@ -87,6 +89,7 @@ const ALLOWED_RAGAZZI_COLUMNS = new Set([
   'sesso',
   'codice_censimento',
   'data_nascita',
+  'comune_nascita',
   'residenza',
   'codice_fiscale',
   'telefono_ragazzo',
@@ -121,7 +124,7 @@ export default function AnagraficaClient({ initialData, initialPattuglie, initia
   
   const defaultForm = {
     nome: '', cognome: '', sesso: '', pattuglia: '', 
-    codice_fiscale: '', codice_censimento: '', importo_censimento: '', data_nascita: '', residenza: '', telefono_ragazzo: '',
+    codice_fiscale: '', codice_censimento: '', importo_censimento: '', data_nascita: '', comune_nascita: '', residenza: '', telefono_ragazzo: '',
     genitore_1_nome: '', genitore_1_telefono: '', genitore_1_email: '', genitore_1_codice_fiscale: '', genitore_2_nome: '', genitore_2_telefono: '', genitore_2_email: '', genitore_2_codice_fiscale: '', note_sanitarie: ''
   }
   const [formData, setFormData] = useState(defaultForm)
@@ -310,6 +313,14 @@ export default function AnagraficaClient({ initialData, initialPattuglie, initia
             <Plus className="mr-1.5 h-4 w-4" /> Nuovo Esploratore
           </Button>
 
+          <Button
+            variant="outline"
+            onClick={() => downloadRosterWorkbook(ragazzi.map(ragazzo => ({ ...ragazzo, anno_scout: currentYear })))}
+            className="border-slate-200 text-slate-700 hover:bg-slate-50 text-xs h-9 px-3 rounded-xl touch-min"
+          >
+            <Download className="mr-1.5 h-4 w-4" /> Esporta Excel
+          </Button>
+
           <Button 
             variant="outline" 
             onClick={() => setIsSquadriglieOpen(true)}
@@ -447,6 +458,7 @@ export default function AnagraficaClient({ initialData, initialPattuglie, initia
                   <label className="space-y-1 text-xs font-semibold">Codice fiscale ragazzo<Input type="text" className="h-11 text-base sm:h-9 sm:text-xs" value={formData.codice_fiscale} onChange={e => setFormData({...formData, codice_fiscale: e.target.value})} /></label>
                   <label className="space-y-1 text-xs font-semibold">Telefono ragazzo<Input type="tel" className="h-11 text-base sm:h-9 sm:text-xs" value={formData.telefono_ragazzo} onChange={e => setFormData({...formData, telefono_ragazzo: e.target.value})} /></label>
                   <label className="space-y-1 text-xs font-semibold">Data di nascita<Input type="date" className="h-11 text-base sm:h-9 sm:text-xs" value={formData.data_nascita} onChange={e => setFormData({...formData, data_nascita: e.target.value})} /></label>
+                  <label className="space-y-1 text-xs font-semibold">Comune di nascita<Input type="text" autoComplete="address-level2" className="h-11 text-base sm:h-9 sm:text-xs" placeholder="Es. Firenze" value={formData.comune_nascita} onChange={e => setFormData({...formData, comune_nascita: e.target.value})} /></label>
                   <label className="space-y-1 text-xs font-semibold">Residenza<Input type="text" className="h-11 text-base sm:h-9 sm:text-xs" value={formData.residenza} onChange={e => setFormData({...formData, residenza: e.target.value})} /></label>
                 </div>
                 <h3 className="border-t pt-4 text-sm font-semibold text-agesci-blue">Contatti dei genitori</h3>
@@ -627,7 +639,7 @@ export default function AnagraficaClient({ initialData, initialPattuglie, initia
                       <div className="h-8 w-8 rounded-full bg-slate-100 flex items-center justify-center font-bold text-xs text-agesci-blue border border-slate-200">
                         {ragazzo.nome[0]}{ragazzo.cognome[0]}
                       </div>
-                      <span>{ragazzo.nome} {ragazzo.cognome}</span>
+                      <span>{ragazzo.nome} {ragazzo.cognome}<span className="block text-[11px] font-normal text-slate-500">{ragazzo.comune_nascita || 'Comune di nascita non indicato'}</span></span>
                     </div>
                   </TableCell>
                   <TableCell className="text-center px-3">
@@ -688,7 +700,7 @@ export default function AnagraficaClient({ initialData, initialPattuglie, initia
                           setEditingId(ragazzo.id)
                           setFormData({ 
                             nome: ragazzo.nome, cognome: ragazzo.cognome, sesso: ragazzo.sesso || '', pattuglia: ragazzo.pattuglia || '',
-                            codice_fiscale: ragazzo.codice_fiscale || '', codice_censimento: ragazzo.codice_censimento || '', importo_censimento: ragazzo.importo_censimento !== null && ragazzo.importo_censimento !== undefined ? String(ragazzo.importo_censimento) : '', data_nascita: ragazzo.data_nascita || '',
+                            codice_fiscale: ragazzo.codice_fiscale || '', codice_censimento: ragazzo.codice_censimento || '', importo_censimento: ragazzo.importo_censimento !== null && ragazzo.importo_censimento !== undefined ? String(ragazzo.importo_censimento) : '', data_nascita: ragazzo.data_nascita || '', comune_nascita: ragazzo.comune_nascita || '',
                             residenza: ragazzo.residenza || '', telefono_ragazzo: ragazzo.telefono_ragazzo || '',
                             genitore_1_nome: ragazzo.genitore_1_nome || '', genitore_1_telefono: ragazzo.genitore_1_telefono || '', genitore_1_email: ragazzo.genitore_1_email || '', genitore_1_codice_fiscale: ragazzo.genitore_1_codice_fiscale || '',
                             genitore_2_nome: ragazzo.genitore_2_nome || '', genitore_2_telefono: ragazzo.genitore_2_telefono || '', genitore_2_email: ragazzo.genitore_2_email || '', genitore_2_codice_fiscale: ragazzo.genitore_2_codice_fiscale || '',
@@ -735,6 +747,7 @@ export default function AnagraficaClient({ initialData, initialPattuglie, initia
                     <h3 className="font-heading font-bold text-base text-slate-900 leading-tight">
                       {ragazzo.nome} {ragazzo.cognome}
                     </h3>
+                    <p className="text-[11px] text-slate-500 mt-0.5">{ragazzo.comune_nascita || 'Comune di nascita non indicato'}</p>
                     <span className={`inline-flex items-center gap-1.5 mt-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${badge.bg}`}>
                       <BadgeIcon className="h-3 w-3" />
                       <span>{ragazzo.pattuglia || 'Senza pattuglia'}</span>
@@ -751,7 +764,7 @@ export default function AnagraficaClient({ initialData, initialPattuglie, initia
                       setEditingId(ragazzo.id)
                       setFormData({ 
                         nome: ragazzo.nome, cognome: ragazzo.cognome, sesso: ragazzo.sesso || '', pattuglia: ragazzo.pattuglia || '',
-                        codice_fiscale: ragazzo.codice_fiscale || '', codice_censimento: ragazzo.codice_censimento || '', importo_censimento: ragazzo.importo_censimento !== null && ragazzo.importo_censimento !== undefined ? String(ragazzo.importo_censimento) : '', data_nascita: ragazzo.data_nascita || '',
+                        codice_fiscale: ragazzo.codice_fiscale || '', codice_censimento: ragazzo.codice_censimento || '', importo_censimento: ragazzo.importo_censimento !== null && ragazzo.importo_censimento !== undefined ? String(ragazzo.importo_censimento) : '', data_nascita: ragazzo.data_nascita || '', comune_nascita: ragazzo.comune_nascita || '',
                         residenza: ragazzo.residenza || '', telefono_ragazzo: ragazzo.telefono_ragazzo || '',
                         genitore_1_nome: ragazzo.genitore_1_nome || '', genitore_1_telefono: ragazzo.genitore_1_telefono || '', genitore_1_email: ragazzo.genitore_1_email || '', genitore_1_codice_fiscale: ragazzo.genitore_1_codice_fiscale || '',
                         genitore_2_nome: ragazzo.genitore_2_nome || '', genitore_2_telefono: ragazzo.genitore_2_telefono || '', genitore_2_email: ragazzo.genitore_2_email || '', genitore_2_codice_fiscale: ragazzo.genitore_2_codice_fiscale || '',

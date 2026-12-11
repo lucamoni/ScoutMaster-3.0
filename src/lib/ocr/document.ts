@@ -4,6 +4,7 @@ export interface NormalizedDocumentData {
   pattuglia: string | null
   sesso: 'M' | 'F' | null
   data_nascita: string | null
+  comune_nascita: string | null
   codice_fiscale: string | null
   telefono_ragazzo: string | null
   genitore_1_nome: string | null
@@ -43,6 +44,7 @@ export function normalizeDocumentData(input: unknown): NormalizedDocumentData {
   return {
     nome: text(source.nome), cognome: text(source.cognome), pattuglia: text(source.pattuglia),
     sesso: sesso === 'M' || sesso === 'F' ? sesso : null, data_nascita: date(source.data_nascita),
+    comune_nascita: text(source.comune_nascita),
     codice_fiscale: codice && /^[A-Z0-9]{16}$/.test(codice) ? codice : null,
     telefono_ragazzo: phone(source.telefono_ragazzo), genitore_1_nome: text(source.genitore_1_nome),
     genitore_1_telefono: phone(source.genitore_1_telefono), genitore_2_nome: text(source.genitore_2_nome),

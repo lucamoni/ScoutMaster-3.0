@@ -165,22 +165,34 @@ export async function scanReceiptLocally(
   const image = await imageForRecognition(file)
   onImagePrepared?.(image)
   const engine = await getEngine()
-  const [result] = await engine.predict(image, { textRecScoreThresh: 0.35 })
-  const items = result?.items ?? []
-  const lines = items.map(item => item.text.trim()).filter(Boolean)
-  if (lines.length === 0) throw new Error('Nessun testo riconosciuto')
+  try {
+    const [result] = await engine.predict(image, { textRecScoreThresh: 0.35 })
+    const items = result?.items ?? []
+    const lines = items.map(item => item.text.trim()).filter(Boolean)
+    if (lines.length === 0) throw new Error('Nessun testo riconosciuto')
 
-  const confidence = items.length > 0
-    ? items.reduce((sum, item) => sum + item.score, 0) / items.length
-    : 0
+    const confidence = items.length > 0
+      ? items.reduce((sum, item) => sum + item.score, 0) / items.length
+      : 0
 
-  return {
-    provider: 'paddleocr-browser',
-    importo: extractAmount(lines),
-    data: extractDate(lines),
-    fornitore: extractSupplier(lines),
-    voce_spesa: chooseCategory(lines, categories),
-    confidence: Number(confidence.toFixed(4)),
-    raw_text: lines.join('\n').slice(0, 12000),
+    return {
+      provider: 'paddleocr-browser',
+      importo: extractAmount(lines),
+      data: extractDate(lines),
+      fornitore: extractSupplier(lines),
+      voce_spesa: chooseCategory(lines, categories),
+      confidence: Number(confidence.toFixed(4)),
+      raw_text: lines.join('\n').slice(0, 12000),
+    }
+  } finally {
+    // Release OpenCV/ONNX sessions after each receipt. Keeping the runtime alive
+    // while uploading the full-resolution photo can exceed iOS PWA memory limits.
+    try {
+      await engine.dispose()
+    } catch (error) {
+      console.warn('Rilascio memoria OCR non completato:', error)
+    } finally {
+      enginePromise = null
+    }
   }
 }

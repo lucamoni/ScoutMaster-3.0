@@ -545,7 +545,9 @@ export default function CassaClient({
       setScannerFile(null)
       setOcrData(null)
       toast.success(result.kind === 'advance' ? 'Richiesta di rimborso salvata con i dati dello scontrino. Cassa invariata.' : keepScannedPhoto ? 'Spesa salvata con la foto dello scontrino' : 'Spesa salvata senza allegato')
-      router.refresh()
+      // The movement is already reflected in local state and Supabase Realtime.
+      // Avoid an immediate server-component refresh while iOS is releasing OCR memory.
+      if (result.kind === 'advance') router.refresh()
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Errore salvataggio scontrino') }
     finally { savingRef.current = false; setIsProcessing(false) }
   }

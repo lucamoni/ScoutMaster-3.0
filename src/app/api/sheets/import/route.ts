@@ -150,7 +150,7 @@ async function upsertPerson(
   const payload: Database['public']['Tables']['ragazzi']['Insert'] = { nome, cognome }
   const values = payload as Record<string, unknown>
   const stringFields = [
-    'codice_censimento', 'codice_fiscale', 'pattuglia', 'residenza',
+    'codice_censimento', 'codice_fiscale', 'pattuglia', 'comune_nascita', 'residenza',
     'sesso', 'telefono_ragazzo', 'genitore_1_nome', 'genitore_1_telefono',
     'genitore_2_nome', 'genitore_2_telefono', 'genitore_1_email', 'genitore_2_email', 'genitore_1_codice_fiscale', 'genitore_2_codice_fiscale', 'note_sanitarie',
   ]
