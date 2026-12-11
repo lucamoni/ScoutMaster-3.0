@@ -1,1 +1,1 @@
-export { default } from 'src/app/(dashboard)/privacy/page'
+export { default } from '../../(dashboard)/privacy/page'
