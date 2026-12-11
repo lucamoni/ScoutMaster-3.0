@@ -27,7 +27,7 @@ type Props = {
 }
 
 const staffLinks = [
-  { href: '/uscite', label: 'Presenze', icon: CalendarDays },
+  { href: '/mobile/presenze', label: 'Presenze', icon: CalendarDays },
   { href: '/salda-ora', label: 'Pagamenti', icon: CheckCircle2 },
   { href: '/anagrafica', label: 'Ragazzi', icon: Users },
   { href: '/cassa', label: 'Cassa', icon: Wallet },
