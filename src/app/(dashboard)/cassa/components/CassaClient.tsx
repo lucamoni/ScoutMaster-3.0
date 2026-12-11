@@ -188,7 +188,7 @@ export default function CassaClient({
   }, [supabase, startDate, endDate, router])
 
   // Alias per compatibilità UI display
-  const normalizeMetodoDisplay = toCanonicalMetodo
+  const normalizeMetodoDisplay = (metodo?: string | null) => toCanonicalMetodo(metodo) === 'Contanti' ? 'Contanti' : 'Bonifico'
 
   // Census payments stay recorded but affect cash accounting only by explicit opt-in.
   const cassaSpese = spese.filter(
@@ -656,8 +656,8 @@ export default function CassaClient({
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="Contanti">Contanti</SelectItem>
-                      <SelectItem value="Carta">Carta</SelectItem>
-                      <SelectItem value="Bonifico">Bonifico</SelectItem>
+                      <SelectItem value="Bonifico">Carta / Bonifico</SelectItem>
+                      <SelectItem value="Bonifico">Carta / Bonifico</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>}
@@ -838,8 +838,8 @@ export default function CassaClient({
                             <SelectTrigger><SelectValue /></SelectTrigger>
                             <SelectContent>
                               <SelectItem value="Contanti">Contanti</SelectItem>
-                              <SelectItem value="Carta">Carta</SelectItem>
-                              <SelectItem value="Bonifico">Bonifico</SelectItem>
+                              <SelectItem value="Bonifico">Carta / Bonifico</SelectItem>
+                              <SelectItem value="Bonifico">Carta / Bonifico</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>}
@@ -1035,8 +1035,8 @@ export default function CassaClient({
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="Contanti" className="text-xs">Contanti</SelectItem>
-                      <SelectItem value="Bonifico" className="text-xs">Bonifico</SelectItem>
-                      <SelectItem value="Carta" className="text-xs">Carta</SelectItem>
+                      <SelectItem value="Bonifico" className="text-xs">Carta / Bonifico</SelectItem>
+                      <SelectItem value="Bonifico" className="text-xs">Carta / Bonifico</SelectItem>
                     </SelectContent>
                   </Select>
                 </TableCell>
