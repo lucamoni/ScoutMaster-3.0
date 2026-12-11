@@ -52,7 +52,7 @@ interface ArchivedDocumentFile {
   evento_id?: string | null
   tipo_evento?: 'CI' | 'CE' | null
   importo_pagato?: number | null
-  metodo_pagamento?: 'Contanti' | 'Bonifico' | null
+  metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta' | null
 }
 
 export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEventi = [] }: { initialRagazzi: Ragazzo[]; currentYear: string; initialEventi?: Evento[] }) {
