@@ -1,1 +1,1 @@
-export { default } from 'src/app/(dashboard)/cassa/rimborsi/page'
+export { default } from '../../../(dashboard)/cassa/rimborsi/page'
