@@ -107,6 +107,15 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
   }
 
   const handleFileSelection = (file: File) => {
+    if (file.size === 0 || file.size > 3 * 1024 * 1024) {
+      toast.error('Il documento deve avere una dimensione massima di 3 MB')
+      return
+    }
+    const supportedType = file.type === 'application/pdf' || file.type.startsWith('image/') || /\.(pdf|jpe?g|png|heic|heif|webp)$/i.test(file.name)
+    if (!supportedType) {
+      toast.error('Formato non supportato: scegli un PDF o un’immagine')
+      return
+    }
     setSelectedFileObj(file)
     if (!uploadImporto.trim() && targetScoutForUpload) setUploadImporto('')
     if (!uploadTitolo.trim()) {
@@ -227,7 +236,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
       </div>
 
       {/* Barra Filtri ed Ricerca Persone */}
-      <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs">
+      <div className={`flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs ${isMobileRoute ? 'p-3' : ''}`}>
         <div className="flex flex-wrap gap-2 flex-1">
           {/* Filtro Squadriglia */}
           <div className="w-full sm:w-56">
@@ -252,13 +261,21 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
             placeholder="Cerca esploratore per nome..." 
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
-            className="pl-9 h-9 text-xs bg-white"
+            className={isMobileRoute ? "pl-9 h-11 text-base bg-white" : "pl-9 h-9 text-xs bg-white"}
           />
         </div>
       </div>
 
       {/* SCHEDE ESPLORATORI - DIVISO PER PERSONA */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div className="mb-2 flex items-center justify-between gap-2 text-xs text-slate-500">
+        <span>{filteredRagazzi.length} {filteredRagazzi.length === 1 ? 'esploratore trovato' : 'esploratori trovati'}</span>
+        {(searchTerm || selectedPattuglia !== 'TUTTE') && <Button type="button" variant="ghost" size="sm" className="h-9 px-2 text-xs" onClick={() => { setSearchTerm(''); setSelectedPattuglia('TUTTE') }}>Azzera filtri</Button>}
+      </div>
+      {filteredRagazzi.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+          Nessun esploratore corrisponde alla ricerca. Prova a cambiare nome o squadriglia.
+        </div>
+      ) : <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {filteredRagazzi.map(r => {
           const personFiles = archivedFiles.filter(f => f.ragazzo_id === r.id)
 
@@ -349,11 +366,11 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
             </Card>
           )
         })}
-      </div>
+      </div>}
 
       {/* MODALE VISUALIZZATORE VELOCE ANTEPRIMA DOCUMENTO */}
       <Dialog open={!!previewFile} onOpenChange={(open) => !open && setPreviewFile(null)}>
-        <DialogContent className="sm:max-w-[800px] h-[85vh] flex flex-col p-0 overflow-hidden">
+        <DialogContent className={isMobileRoute ? "h-[90dvh] max-h-[90dvh] w-[calc(100%-1rem)] max-w-[800px] flex flex-col p-0 overflow-hidden" : "sm:max-w-[800px] h-[85vh] flex flex-col p-0 overflow-hidden"}>
           <DialogHeader className="p-4 bg-purple-900 text-white flex flex-row items-center justify-between">
             <div>
               <DialogTitle className="text-base font-bold flex items-center gap-2 text-white">
@@ -450,7 +467,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
                 <label className="cursor-pointer flex flex-col items-center justify-center space-y-2">
                   <Upload className="w-8 h-8 text-purple-600" />
                   <span className="text-sm font-semibold text-purple-900">Seleziona File PDF o Foto</span>
-                  <span className="text-xs text-purple-700">Massimo 3 MB · PDF, JPG, PNG o HEIC supportati dal dispositivo</span>
+                  <span className="text-xs text-purple-700">Massimo 3 MB · PDF o immagine supportata dal dispositivo</span>
                   <input 
                     type="file" 
                     accept="image/*,application/pdf" 
