@@ -99,6 +99,7 @@ RESTITUISCI UN JSON CON QUESTA STRUTTURA ESATTA:
   "pattuglia": string o null,
   "sesso": string o null, ("M" o "F")
   "data_nascita": string o null, (formato YYYY-MM-DD)
+  "comune_nascita": string o null,
   "codice_fiscale": string o null,
   "telefono_ragazzo": string o null,
   "genitore_1_nome": string o null,
@@ -205,6 +206,7 @@ RESTITUISCI UN JSON CON QUESTA STRUTTURA ESATTA:
         checkField('genitore_2_nome', 'Nome Genitore 2', extracted.genitore_2_nome)
         checkField('genitore_2_telefono', 'Telefono Genitore 2', extracted.genitore_2_telefono)
         checkField('data_nascita', 'Data di Nascita', extracted.data_nascita)
+        checkField('comune_nascita', 'Comune di nascita', extracted.comune_nascita)
       }
     }
 
