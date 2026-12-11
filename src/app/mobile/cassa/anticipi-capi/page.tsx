@@ -1,1 +1,1 @@
-export { default } from 'src/app/(dashboard)/cassa/anticipi-capi/page'
+export { default } from '../../../(dashboard)/cassa/anticipi-capi/page'
