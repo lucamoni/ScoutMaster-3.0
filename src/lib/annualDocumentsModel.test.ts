@@ -80,14 +80,15 @@ it('accepts card as a census receipt payment method', () => {
 
 
 it('normalizes the former quota_censimento label to the single ricevuta_censimento category', () => {
+  const oldReceiptId = '60b8e529-da3d-4e88-93a0-18742dd0f4be'
   const oldReceipt: Record<string, unknown> = {
     ...file,
-    id: '60b8e529-da3d-4e88-93a0-18742dd0f4be',
+    id: oldReceiptId,
     tipo_documento: 'quota_censimento',
     titolo_documento: 'Quota Censimento',
   }
   const records: AnnualDocumentRecord[] = [
-    { anno_scout: '2026-2027', kind: 'file', id: oldReceipt.id, dati: oldReceipt },
+    { anno_scout: '2026-2027', kind: 'file', id: oldReceiptId, dati: oldReceipt },
   ]
   const grouped = groupAnnualDocuments(records, '2026-2027')
   expect(grouped.archivedFiles).toHaveLength(1)
