@@ -4,9 +4,9 @@ import { getAnnualBoy } from '@/lib/annualRoster/server'
 import { AnnualDocumentInputError, documentId, documentKind, documentYear, groupAnnualDocuments, parseAnnualDocument, type AnnualDocumentRecord } from '@/lib/annualDocumentsModel'
 
 export const dynamic = 'force-dynamic'
-const BUCKET = 'documenti'
+const BUCKET = 'documenti-annuali'
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
-const failure = (error: unknown) => authorizationErrorResponse(error) || reply({ error: error instanceof AnnualDocumentInputError ? error.message : 'Operazione sui documenti non riuscita. Riprova.' }, error instanceof AnnualDocumentInputError ? 400 : 500)
+const failure = (error: unknown) => authorizationErrorResponse(error) || reply({ error: error instanceof AnnualDocumentInputError ? error.message : 'Operazione sui documenti-annuali non riuscita. Riprova.' }, error instanceof AnnualDocumentInputError ? 400 : 500)
 function sameOrigin(request: Request) {
   if (request.headers.get('sec-fetch-site') === 'cross-site' || (request.headers.get('origin') && request.headers.get('origin') !== new URL(request.url).origin)) throw new AnnualDocumentInputError('Richiesta non consentita')
 }
@@ -26,11 +26,11 @@ export async function GET(request: Request) {
     if (params.has('id')) {
       const id = documentId(params.get('id'))
       if (documentKind(params.get('kind')) !== 'file') throw new AnnualDocumentInputError('Tipo di documento non valido')
-      const { data, error } = await db.from('documenti_annuali').select('dati,file_url').eq('anno_scout', year).eq('kind', 'file').eq('id', id).maybeSingle()
+      const { data, error } = await db.from('documenti-annuali_annuali').select('dati,file_url').eq('anno_scout', year).eq('kind', 'file').eq('id', id).maybeSingle()
       if (error) throw error
       if (!data?.file_url) return reply({ error: 'File non trovato' }, 404)
       if (data.file_url.startsWith('storage://')) {
-        const path = data.file_url.slice('storage://documenti/'.length)
+        const path = data.file_url.slice('storage://documenti-annuali/'.length)
         if (!path || path.startsWith('/') || path.includes('..')) throw new AnnualDocumentInputError('Percorso documento non valido')
         const { data: signed, error: signedError } = await db.storage.from(BUCKET).createSignedUrl(path, 60)
         if (signedError || !signed?.signedUrl) throw signedError || new Error('Documento non disponibile')
@@ -50,7 +50,7 @@ export async function GET(request: Request) {
     }
     const records: AnnualDocumentRecord[] = []
     for (let offset = 0; ; offset += 500) {
-      const { data, error } = await db.from('documenti_annuali').select('anno_scout,kind,id,dati').in('anno_scout', [year, 'legacy']).order('created_at', { ascending: false }).order('id').range(offset, offset + 499)
+      const { data, error } = await db.from('documenti-annuali_annuali').select('anno_scout,kind,id,dati').in('anno_scout', [year, 'legacy']).order('created_at', { ascending: false }).order('id').range(offset, offset + 499)
       if (error || !data) throw error || new Error('Documenti non disponibili')
       records.push(...data as AnnualDocumentRecord[])
       if (data.length < 500) break
@@ -66,10 +66,10 @@ export async function POST(request: Request) {
     const item = parseAnnualDocument(await input(request))
     if (!await getAnnualBoy(item.year, item.boyId)) throw new AnnualDocumentInputError('Il ragazzo non è presente nell’anno scout selezionato')
     const db = createAdminClient()
-    const { data: existing, error: lookupError } = await db.from('documenti_annuali').select('dati').eq('anno_scout', item.year).eq('kind', item.kind).eq('id', item.id).maybeSingle()
+    const { data: existing, error: lookupError } = await db.from('documenti-annuali_annuali').select('dati').eq('anno_scout', item.year).eq('kind', item.kind).eq('id', item.id).maybeSingle()
     if (lookupError) throw lookupError
     if (existing?.dati && typeof existing.dati === 'object' && !Array.isArray(existing.dati) && existing.dati.ragazzo_id !== item.boyId) throw new AnnualDocumentInputError('Documento già associato a un altro ragazzo')
-    const { error } = await db.from('documenti_annuali').upsert({ anno_scout: item.year, kind: item.kind, id: item.id, dati: item.data, file_url: item.fileUrl, updated_at: new Date().toISOString() }, { onConflict: 'anno_scout,kind,id' })
+    const { error } = await db.from('documenti-annuali_annuali').upsert({ anno_scout: item.year, kind: item.kind, id: item.id, dati: item.data, file_url: item.fileUrl, updated_at: new Date().toISOString() }, { onConflict: 'anno_scout,kind,id' })
     if (error) throw error
     return reply({ ok: true, year: item.year, id: item.id })
   } catch (error) { return failure(error) }
@@ -84,12 +84,12 @@ export async function DELETE(request: Request) {
     const kind = documentKind(body?.kind)
     const id = documentId(body?.id)
     const db = createAdminClient()
-    const { data: existing, error: lookupError } = await db.from('documenti_annuali').select('file_url').eq('anno_scout', year).eq('kind', kind).eq('id', id).maybeSingle()
+    const { data: existing, error: lookupError } = await db.from('documenti-annuali_annuali').select('file_url').eq('anno_scout', year).eq('kind', kind).eq('id', id).maybeSingle()
     if (lookupError) throw lookupError
-    const { error } = await db.from('documenti_annuali').delete().eq('anno_scout', year).eq('kind', kind).eq('id', id)
+    const { error } = await db.from('documenti-annuali_annuali').delete().eq('anno_scout', year).eq('kind', kind).eq('id', id)
     if (error) throw error
     if (kind === 'file' && existing?.file_url?.startsWith('storage://')) {
-      const path = existing.file_url.slice('storage://documenti/'.length)
+      const path = existing.file_url.slice('storage://documenti-annuali/'.length)
       if (path && !path.startsWith('/') && !path.includes('..')) {
         const { error: storageError } = await db.storage.from(BUCKET).remove([path])
         if (storageError) console.error('Documento eliminato dal registro ma non dallo Storage', storageError)
