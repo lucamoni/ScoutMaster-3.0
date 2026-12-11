@@ -1,8 +1,9 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { freshUser, listRequests, staffOptions } from '@/lib/reimbursements/server'
 import { pendingByUser } from '@/lib/reimbursements/model'
 import { requireAuthenticatedUser, getUserRole } from '@/lib/security/auth'
-import { canManageSystem } from '@/lib/security/roles'
+import { canManageSystem, getAppRole } from '@/lib/security/roles'
 import { getWorkingYear } from '@/lib/workingYear'
 import { workingYearSettings } from '@/lib/utils/workingYear'
 import { createClient } from '@/lib/supabase/server'
@@ -19,6 +20,7 @@ const money = (amount: number) =>
 
 export default async function MobileCassaPage() {
   const user = await freshUser(await requireAuthenticatedUser())
+  if (getAppRole(user) === 'rs') redirect('/mobile')
   const supabase = await createClient()
 
   const [{ data: impostazioni }, { data: categorie }] = await Promise.all([
