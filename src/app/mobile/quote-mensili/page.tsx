@@ -1,1 +1,1 @@
-export { default } from 'src/app/(dashboard)/quote-mensili/page'
+export { default } from '../../(dashboard)/quote-mensili/page'
