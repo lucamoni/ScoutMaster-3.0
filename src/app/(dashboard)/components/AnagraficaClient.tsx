@@ -323,7 +323,7 @@ export default function AnagraficaClient({ initialData, initialPattuglie, initia
 
           <Button 
             variant="outline" 
-            onClick={() => setIsSquadriglieOpen(true)
+            onClick={() => setIsSquadriglieOpen(true)}
             className="border-slate-200 text-slate-700 hover:bg-slate-50 text-xs h-9 px-3 rounded-xl touch-min"
           >
             <Settings2 className="mr-1.5 h-4 w-4 text-agesci-blue" /> Squadriglie
