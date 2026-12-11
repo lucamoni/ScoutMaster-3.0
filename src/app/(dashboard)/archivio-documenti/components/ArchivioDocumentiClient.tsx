@@ -429,7 +429,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
             <div className="space-y-1">
               <Label>Tipo Documento</Label>
               <Select value={uploadTipoDoc} onValueChange={(value) => { const next = value ?? 'foglio_privacy_firmato'; setUploadTipoDoc(next); if (next === 'ricevuta_pagamento_ci' || next === 'ricevuta_pagamento_ce') setUploadMetodo('Bonifico') }}>
-                <SelectTrigger className="h-9 text-xs">
+                <SelectTrigger className={isMobileRoute ? "h-11 text-base" : "h-9 text-xs"}>
                   <SelectValue placeholder="Tipo Documento" />
                 </SelectTrigger>
                 <SelectContent>
@@ -445,9 +445,9 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
             </div>
 
             {(isCensusReceipt || isEventReceipt) && <div className="grid grid-cols-2 gap-3">
-              {isEventReceipt && <div className="col-span-2 space-y-1"><Label>Evento</Label><Select value={uploadEventoId} onValueChange={value => setUploadEventoId(value || '')}><SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Seleziona il campo" /></SelectTrigger><SelectContent>{initialEventi.filter(event => event.tipo_evento?.toUpperCase() === eventTypeForReceipt).map(event => <SelectItem key={event.id} value={event.id}>{event.nome_evento}</SelectItem>)}</SelectContent></Select></div>}
+              {isEventReceipt && <div className="col-span-2 space-y-1"><Label>Evento</Label><Select value={uploadEventoId} onValueChange={value => setUploadEventoId(value || '')}><SelectTrigger className={isMobileRoute ? "h-11 text-base" : "h-9 text-xs"}><SelectValue placeholder="Seleziona il campo" /></SelectTrigger><SelectContent>{initialEventi.filter(event => event.tipo_evento?.toUpperCase() === eventTypeForReceipt).map(event => <SelectItem key={event.id} value={event.id}>{event.nome_evento}</SelectItem>)}</SelectContent></Select></div>}
               <div className="space-y-1"><Label>Quota pagata (€)</Label><Input type="number" inputMode="decimal" min="0" step="0.01" value={uploadImporto} onChange={event => setUploadImporto(event.target.value)} className="h-11 text-base" placeholder="Importo effettivo" /></div>
-              <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={uploadMetodo} onValueChange={value => setUploadMetodo((value || 'Bonifico') as 'Contanti' | 'Bonifico')}><SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Carta / Bonifico</SelectItem></SelectContent></Select></div>
+              <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={uploadMetodo} onValueChange={value => setUploadMetodo((value || 'Bonifico') as 'Contanti' | 'Bonifico')}><SelectTrigger className={isMobileRoute ? "h-11 text-base" : "h-9 text-xs"}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Carta / Bonifico</SelectItem></SelectContent></Select></div>
               <p className="col-span-2 text-[11px] text-muted-foreground">Il pagamento verrà registrato una sola volta nella Cassa Reparto e collegato al ragazzo{isEventReceipt ? ' e all’evento selezionato' : ''}.</p>
             </div>}
 
@@ -470,7 +470,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
                   <span className="text-xs text-purple-700">Massimo 3 MB · PDF o immagine supportata dal dispositivo</span>
                   <input 
                     type="file" 
-                    accept="image/*,application/pdf" 
+                    accept="image/*,.heic,.heif,application/pdf" 
                     className="hidden" 
                     onChange={e => {
                       if (e.target.files?.[0]) handleFileSelection(e.target.files[0])
