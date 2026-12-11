@@ -36,12 +36,12 @@ export async function GET(request: Request) {
         if (signedError || !signed?.signedUrl) throw signedError || new Error('Documento non disponibile')
         return Response.redirect(signed.signedUrl)
       }
-      const match = data.file_url.match(/^data:([^;,]+);base64,([A-Za-z0-9+/\\r\\n]+={0,2})$/)
+      const match = data.file_url.match(/^data:([^;,]+);base64,([A-Za-z0-9+/\r\n]+={0,2})$/)
       if (!match) {
-        if (/^https:\\/\\//.test(data.file_url)) return Response.redirect(data.file_url)
+        if (/^https:\/\//.test(data.file_url)) return Response.redirect(data.file_url)
         throw new AnnualDocumentInputError('Formato del documento precedente non leggibile')
       }
-      const safeMime = /^(application\\/pdf|image\\/(png|jpeg|webp|gif|heic|heif))$/.test(match[1])
+      const safeMime = /^(application\/pdf|image\/(png|jpeg|webp|gif|heic|heif))$/.test(match[1])
       const metadata = data.dati && typeof data.dati === 'object' && !Array.isArray(data.dati) ? data.dati : {}
       const filename = typeof metadata.file_name === 'string' ? metadata.file_name : 'documento'
       const disposition = params.get('download') === '1' || !safeMime ? 'attachment' : 'inline'
