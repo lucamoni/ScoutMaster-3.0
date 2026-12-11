@@ -105,7 +105,7 @@ it('normalizes the former quota_censimento label to the single ricevuta_censimen
 })
 
 it('accepts a private Storage reference for files up to the upload API limit', () => {
-  const storageUrl = `storage://documenti-annuali/2026-2027/${boyId}/11111111-2222-4333-8444-555555555555.pdf`
+  const storageUrl = `storage://documenti/2026-2027/${boyId}/11111111-2222-4333-8444-555555555555.pdf`
   const parsed = parseAnnualDocument({
     year: '2026-2027',
     kind: 'file',
