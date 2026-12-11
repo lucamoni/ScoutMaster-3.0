@@ -80,13 +80,11 @@ it('accepts card as a census receipt payment method', () => {
 
 
 it('normalizes the former quota_censimento label to the single ricevuta_censimento category', () => {
-  const oldReceipt = {
+  const oldReceipt: Record<string, unknown> = {
     ...file,
     id: '60b8e529-da3d-4e88-93a0-18742dd0f4be',
     tipo_documento: 'quota_censimento',
     titolo_documento: 'Quota Censimento',
-    importo_pagato: undefined,
-    metodo_pagamento: undefined,
   }
   const records: AnnualDocumentRecord[] = [
     { anno_scout: '2026-2027', kind: 'file', id: oldReceipt.id, dati: oldReceipt },
