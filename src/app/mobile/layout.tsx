@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { canManageSystem, getAppRole } from '@/lib/security/roles'
+import { getAppRole } from '@/lib/security/roles'
 import { MobileShell } from './MobileShell'
 import './mobile.css'
 
