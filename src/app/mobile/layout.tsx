@@ -1,7 +1,15 @@
+import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getAppRole } from '@/lib/security/roles'
 import { MobileShell } from './MobileShell'
+
+export const metadata: Metadata = {
+  title: 'ScoutMaster Mobile',
+  description: 'Interfaccia mobile di ScoutMaster 3.0',
+  manifest: '/manifest-mobile.json',
+  appleWebApp: { capable: true, title: 'ScoutMaster', statusBarStyle: 'black-translucent' },
+}
 
 type AuthClaims = {
   email?: string
