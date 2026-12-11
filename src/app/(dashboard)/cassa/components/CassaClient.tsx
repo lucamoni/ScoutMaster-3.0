@@ -657,7 +657,6 @@ export default function CassaClient({
                     <SelectContent>
                       <SelectItem value="Contanti">Contanti</SelectItem>
                       <SelectItem value="Bonifico">Carta / Bonifico</SelectItem>
-                      <SelectItem value="Bonifico">Carta / Bonifico</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>}
@@ -838,7 +837,6 @@ export default function CassaClient({
                             <SelectTrigger><SelectValue /></SelectTrigger>
                             <SelectContent>
                               <SelectItem value="Contanti">Contanti</SelectItem>
-                              <SelectItem value="Bonifico">Carta / Bonifico</SelectItem>
                               <SelectItem value="Bonifico">Carta / Bonifico</SelectItem>
                             </SelectContent>
                           </Select>
@@ -1035,7 +1033,6 @@ export default function CassaClient({
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="Contanti" className="text-xs">Contanti</SelectItem>
-                      <SelectItem value="Bonifico" className="text-xs">Carta / Bonifico</SelectItem>
                       <SelectItem value="Bonifico" className="text-xs">Carta / Bonifico</SelectItem>
                     </SelectContent>
                   </Select>
