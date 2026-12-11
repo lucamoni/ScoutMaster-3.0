@@ -37,7 +37,7 @@ export default async function MobileLayout({ children }: { children: React.React
     <MobileShell
       userName={userName}
       isRS={role === 'rs'}
-      canManageSettings={role !== 'rs' && canManageSystem(role)}
+      canManageSettings={role === 'admin'}
     >
       {children}
     </MobileShell>
