@@ -40,9 +40,9 @@ export async function POST(request:Request){try{
  const fingerprint=createHash('sha256').update(JSON.stringify(data)).update(filename||'').update(isJSON?String(body?.fileSize||''):path||'').update(bytes||'').digest('hex')
  const checkExisting=()=>db.from('anticipi_capi').select('created_by,fingerprint,file_path').eq('id',data.id).maybeSingle()
  const existing=await checkExisting();if(existing.error)throw Error('Impossibile verificare la spesa')
- if(existing.data){if(existing.data.created_by===user.id&&existing.data.fingerprint===fingerprint)return reply({ok:true,id:data.id});throw Error('Spesa già salvata con dati diversi')}
+ if(existing.data){if(existing.data.created_by===user.id&&existing.data.fingerprint===fingerprint){if(path&&existing.data.file_path!==path)await db.storage.from('anticipi-capi').remove([path]);return reply({ok:true,id:data.id)}throw Error('Spesa già salvata con dati diversi')}
  if(bytes&&path){const upload=await db.storage.from('anticipi-capi').upload(path,bytes,{contentType,upsert:false});if(upload.error)throw Error('Allegato non salvato. Ricarica l’elenco prima di riprovare.')}
  const result=await db.rpc('create_staff_advance',{p_actor:user.id,p_actor_name:creator.name,p_expense:{id:data.id,anno:data.year,data:data.date,descrizione:data.description,importo:data.amount/100,metodo:data.method,file_path:path,file_name:filename,fingerprint},p_shares:shares})
- if(result.error){const check=await checkExisting();if(check.data?.created_by===user.id&&check.data.fingerprint===fingerprint)return reply({ok:true,id:data.id});if(path&&!check.error&&!check.data)await db.storage.from('anticipi-capi').remove([path]);throw Error('Spesa non confermata: controlla che l’anno sia aperto e ricarica l’elenco prima di riprovare')}
+ if(result.error){const check=await checkExisting();if(check.data?.created_by===user.id&&check.data.fingerprint===fingerprint){if(path&&check.data.file_path!==path)await db.storage.from('anticipi-capi').remove([path]);return reply({ok:true,id:data.id)}if(path&&!check.error&&!check.data)await db.storage.from('anticipi-capi').remove([path]);throw Error('Spesa non confermata: controlla che l’anno sia aperto e ricarica l’elenco prima di riprovare')}
  return reply({ok:true,id:data.id},201)
 }catch(e){return failure(e)}}
