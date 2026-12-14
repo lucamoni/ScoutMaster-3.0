@@ -87,3 +87,31 @@
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Visual refinement: restrained scout palette, clearer hierarchy and softer surfaces. */
+.mobile-app {
+  background:
+    radial-gradient(ellipse at 92% 0%, rgba(14, 116, 144, .08), transparent 34rem),
+    #f5f7fa;
+}
+.mobile-app main { padding-top: 1.15rem; }
+.mobile-app :where(h1) { letter-spacing: -.035em; font-weight: 850; color: #082f49; }
+.mobile-app :where(h2) { letter-spacing: -.025em; font-weight: 800; color: #123b55; }
+.mobile-app :where([data-slot="card"], article.rounded-2xl, section.rounded-2xl) {
+  border-color: #e5eaf0;
+  box-shadow: 0 5px 18px rgba(15, 41, 60, .045);
+}
+.mobile-app :where(button) { transition: background-color .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease; }
+.mobile-app :where(button:active) { transform: scale(.985); }
+.mobile-app :where(input, select, textarea) {
+  border-color: #dce4ec;
+  border-radius: .8rem;
+}
+.mobile-app :where(input:focus, select:focus, textarea:focus) {
+  outline: 3px solid rgba(14, 116, 144, .14);
+  border-color: #0e7490;
+}
+@media (min-width: 640px) {
+  .mobile-app main { padding-top: 1.5rem; }
+}
