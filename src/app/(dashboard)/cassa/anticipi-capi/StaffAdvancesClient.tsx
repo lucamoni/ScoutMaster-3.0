@@ -88,7 +88,10 @@ export default function StaffAdvancesClient({ year, canManage, canReturn = canMa
         // The server may have committed the expense before the connection dropped; preserve the uploaded file.
         throw networkError
       }
-      if (response.redirected) throw Error('Accedi nuovamente prima di salvare la spesa.')
+      if (response.redirected) {
+        if (attachment) await cleanupPrivateAttachment('staff_advance', form.id, attachment.path).catch(error => console.error('Pulizia allegato spesa capi non riuscita:', error))
+        throw Error('Accedi nuovamente prima di salvare la spesa.')
+      }
       const result = await response.json()
       if (!response.ok) {
         if (attachment) await cleanupPrivateAttachment('staff_advance', form.id, attachment.path).catch(error => console.error('Pulizia allegato spesa capi non riuscita:', error))
