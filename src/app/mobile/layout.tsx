@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { canManageSystem, getAppRole, getStaffRole } from '@/lib/security/roles'
+import { getAppRole } from '@/lib/security/roles'
 import { MobileShell } from './MobileShell'
 import './mobile.css'
 
@@ -37,7 +37,7 @@ export default async function MobileLayout({ children }: { children: React.React
     <MobileShell
       userName={userName}
       isRS={role === 'rs'}
-      canManageSettings={canManageSystem(getStaffRole(user, process.env.ADMIN_EMAILS || ''))}
+      canManageSettings={role === 'admin'}
     >
       {children}
     </MobileShell>
