@@ -251,7 +251,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
           {/* Filtro Squadriglia */}
           <div className="w-full sm:w-56">
             <Select value={selectedPattuglia} onValueChange={(value) => setSelectedPattuglia(value ?? 'TUTTE')}>
-              <SelectTrigger className="h-11 text-base">
+              <SelectTrigger className={isMobileRoute ? "h-11 text-base" : "h-9 text-xs"}>
                 <SelectValue placeholder="Tutte le Squadriglie" />
               </SelectTrigger>
               <SelectContent>
@@ -425,7 +425,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
 
       {/* MODALE CARICAMENTO DOCUMENTO DEDICATO ALLA PERSONA */}
       <Dialog open={isUploadOpen} onOpenChange={setIsUploadOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[480px]">
+        <DialogContent className={isMobileRoute ? "max-h-[90dvh] overflow-y-auto w-[calc(100%-1rem)] sm:max-w-[480px]" : "sm:max-w-[480px]"}>
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-purple-900 flex items-center gap-2">
               <Upload className="w-5 h-5" /> Aggiungi Documento a {targetScoutForUpload?.nome} {targetScoutForUpload?.cognome}
@@ -456,7 +456,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
 
             {(isCensusReceipt || isEventReceipt) && <div className="grid grid-cols-2 gap-3">
               {isEventReceipt && <div className="col-span-2 space-y-1"><Label>Evento</Label><Select value={uploadEventoId} onValueChange={value => setUploadEventoId(value || '')}><SelectTrigger className={isMobileRoute ? "h-11 text-base" : "h-9 text-xs"}><SelectValue placeholder="Seleziona il campo" /></SelectTrigger><SelectContent>{initialEventi.filter(event => event.tipo_evento?.toUpperCase() === eventTypeForReceipt).map(event => <SelectItem key={event.id} value={event.id}>{event.nome_evento}</SelectItem>)}</SelectContent></Select></div>}
-              <div className="space-y-1"><Label>Quota pagata (€)</Label><Input type="number" inputMode="decimal" min="0" step="0.01" value={uploadImporto} onChange={event => setUploadImporto(event.target.value)} className="h-11 text-base" placeholder="Importo effettivo" /></div>
+              <div className="space-y-1"><Label>Quota pagata (€)</Label><Input type="number" inputMode="decimal" min="0" step="0.01" value={uploadImporto} onChange={event => setUploadImporto(event.target.value)} className={isMobileRoute ? "h-11 text-base" : "h-9 text-sm"} placeholder="Importo effettivo" /></div>
               <div className="space-y-1"><Label>Metodo pagamento</Label><Select value={uploadMetodo} onValueChange={value => setUploadMetodo((value || 'Bonifico') as 'Contanti' | 'Bonifico')}><SelectTrigger className={isMobileRoute ? "h-11 text-base" : "h-9 text-xs"}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Contanti">Contanti</SelectItem><SelectItem value="Bonifico">Carta / Bonifico</SelectItem></SelectContent></Select></div>
               <p className="col-span-2 text-[11px] text-muted-foreground">Il pagamento verrà registrato una sola volta nella Cassa Reparto e collegato al ragazzo{isEventReceipt ? ' e all’evento selezionato' : ''}.</p>
             </div>}
@@ -476,8 +476,8 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
               ) : (
                 <label className="cursor-pointer flex flex-col items-center justify-center space-y-2">
                   <Upload className="w-8 h-8 text-purple-600" />
-                  <span className="text-sm font-semibold text-purple-900">Seleziona File PDF o Foto</span>
-                  <span className="text-xs text-purple-700">Massimo 10 MB · PDF o immagine supportata dal dispositivo</span>
+                  <span className={isMobileRoute ? "text-sm font-semibold text-purple-900" : "text-xs font-semibold text-purple-900"}>Seleziona File PDF o Foto</span>
+                  <span className={isMobileRoute ? "text-xs text-purple-700" : "sr-only"}>Massimo 10 MB · PDF o immagine supportata dal dispositivo</span>
                   <input 
                     type="file" 
                     accept="image/*,.heic,.heif,application/pdf" 
@@ -497,7 +497,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
                   value={uploadTitolo}
                   onChange={e => setUploadTitolo(e.target.value)}
                   placeholder="Nome documento"
-                  className="h-11 text-base"
+                  className={isMobileRoute ? "h-11 text-base" : "h-9"}
                 />
               </div>
             )}
