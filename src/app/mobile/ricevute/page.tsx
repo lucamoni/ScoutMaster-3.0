@@ -1,4 +1,5 @@
 import { requireAuthenticatedUser, getUserRole } from '@/lib/security/auth'
+import { requireMobileStaff } from '../requireMobileStaff'
 import { getWorkingYear } from '@/lib/workingYear'
 import { canManageReceiptIssuer, canManageSystem } from '@/lib/security/roles'
 import ReceiptsClient from '@/app/(dashboard)/ricevute/ReceiptsClient'
@@ -6,6 +7,7 @@ import ReceiptsClient from '@/app/(dashboard)/ricevute/ReceiptsClient'
 export const dynamic = 'force-dynamic'
 
 export default async function MobileReceiptsPage() {
+  await requireMobileStaff()
   const user = await requireAuthenticatedUser()
   const role = getUserRole(user)
   const year = await getWorkingYear()
