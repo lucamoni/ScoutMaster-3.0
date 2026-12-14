@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { freshUser, listRequests, staffOptions } from '@/lib/reimbursements/server'
 import { pendingByUser } from '@/lib/reimbursements/model'
-import { requireAuthenticatedUser, getUserRole } from '@/lib/security/auth'
+import { requireApplicationUser, getUserRole } from '@/lib/security/auth'
 import { canManageSystem, getAppRole } from '@/lib/security/roles'
 import { getWorkingYear } from '@/lib/workingYear'
 import { workingYearSettings } from '@/lib/utils/workingYear'
@@ -19,7 +19,7 @@ const money = (amount: number) =>
   new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(amount)
 
 export default async function MobileCassaPage() {
-  const user = await freshUser(await requireAuthenticatedUser())
+  const user = await freshUser((await requireApplicationUser()).user)
   if (getAppRole(user, process.env.ADMIN_EMAILS || '') === 'rs') redirect('/mobile')
   const supabase = await createClient()
 
