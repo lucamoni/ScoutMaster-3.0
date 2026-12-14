@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { receiptFileName, type ReceiptExpense } from '@/lib/receipts'
 import { ReceiptDialog } from '@/components/receipts/ReceiptDialog'
@@ -18,6 +18,9 @@ export default function ReceiptArchive({ initialExpenses, total, page, pageSize,
   const [expenses, setExpenses] = useState(initialExpenses)
   const [selected, setSelected] = useState<ReceiptExpense | null>(null)
   const router = useRouter()
+  const pathname = usePathname()
+  const basePath = pathname.startsWith('/mobile') ? '/mobile/cassa/archivio' : '/cassa/archivio'
+  const cashPath = pathname.startsWith('/mobile') ? '/mobile/cassa' : '/cassa'
   useEffect(() => { setExpenses(initialExpenses) }, [initialExpenses])
   useEffect(() => {
     const client = createClient()
@@ -27,17 +30,17 @@ export default function ReceiptArchive({ initialExpenses, total, page, pageSize,
     window.addEventListener('focus', refresh)
     return () => { clearTimeout(timer); window.removeEventListener('focus', refresh); client.removeChannel(channel) }
   }, [router])
-  const pageUrl = (target: number) => `/cassa/archivio?${new URLSearchParams({ ...filters, page: String(target) })}`
+  const pageUrl = (target: number) => `${basePath}?${new URLSearchParams({ ...filters, page: String(target) })}`
   return <div className="mx-auto max-w-6xl space-y-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h1 className="text-2xl font-bold">Archivio scontrini e file</h1><p className="text-sm text-muted-foreground">Allegati dei movimenti di tutti gli anni. Apri una voce per vedere o scaricare il file.</p></div>
-      <Link href="/cassa" className="rounded-md border px-3 py-2 text-sm">Torna alla Cassa</Link>
+      <Link href={cashPath} className="rounded-md border px-3 py-2 text-sm">Torna alla Cassa</Link>
     </div>
-    <form action="/cassa/archivio" method="get" className="grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-4" key={`${filters.q}-${filters.from}-${filters.to}`}>
+    <form action={basePath} method="get" className="grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-4" key={`${filters.q}-${filters.from}-${filters.to}`}>
       <div className="space-y-1"><Label htmlFor="receipt-search">Cerca voce spesa</Label><Input id="receipt-search" name="q" defaultValue={filters.q} placeholder="Es. materiale, cambusa…" /></div>
       <div className="space-y-1"><Label htmlFor="receipt-from">Dal</Label><Input id="receipt-from" name="from" type="date" defaultValue={filters.from} /></div>
       <div className="space-y-1"><Label htmlFor="receipt-to">Al</Label><Input id="receipt-to" name="to" type="date" defaultValue={filters.to} /></div>
-      <div className="flex items-end gap-3"><Button type="submit">Filtra</Button><Link href="/cassa/archivio" className="py-2 text-sm underline">Azzera</Link></div>
+      <div className="flex items-end gap-3"><Button type="submit">Filtra</Button><Link href={basePath} className="py-2 text-sm underline">Azzera</Link></div>
     </form>
     <p className="text-sm text-muted-foreground">{total} allegati trovati</p>
     <div className="grid gap-3 sm:grid-cols-2">
