@@ -1,1 +1,7 @@
-export { default } from '../../(dashboard)/reminder/page'
+import { requireMobileStaff } from '../requireMobileStaff'
+import DashboardPage from '../../(dashboard)/reminder/page'
+
+export default async function MobileReminderPage() {
+  await requireMobileStaff()
+  return <DashboardPage />
+}
