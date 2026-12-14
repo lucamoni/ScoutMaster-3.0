@@ -3,8 +3,8 @@
 import { useState } from 'react'
 import {
   Home, CalendarDays, Wallet, CheckCircle2, FileText, Menu, X,
-  ChevronRight, Search, SlidersHorizontal, CircleCheck, Circle,
-  ScanLine, ArrowDownLeft, ArrowUpRight,
+  ChevronRight, Search, SlidersHorizontal, CircleCheck,
+  ArrowDownLeft, ArrowUpRight,
 } from 'lucide-react'
 
 type Tab = 'home' | 'presenze' | 'pagamenti' | 'cassa' | 'documenti'
