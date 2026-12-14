@@ -12,11 +12,12 @@ export const dynamic = 'force-dynamic'
 export async function GET() {
   try {
     const user = await freshUser((await requireApplicationUser()).user)
+    const canManage = canValidateReimbursement(user, process.env.ADMIN_EMAILS || '')
     const isRS = getAppRole(user, process.env.ADMIN_EMAILS || '') === 'rs'
     return reply({
       requests: await listRequests(user),
-      users: isRS ? [] : await staffOptions(),
-      canValidate: canValidateReimbursement(user, process.env.ADMIN_EMAILS || ''),
+      users: canManage ? await staffOptions() : [],
+      canValidate: canManage,
     })
   } catch (error) { return failure(error) }
 }
@@ -28,20 +29,22 @@ export async function POST(request: Request) {
     const isJSON = request.headers.get('content-type')?.includes('application/json') || false
     const body = isJSON ? await request.json() as Record<string, unknown> : null
     const form = isJSON ? null : await request.formData()
+    const canManage = canValidateReimbursement(user, process.env.ADMIN_EMAILS || '')
     const isRS = getAppRole(user, process.env.ADMIN_EMAILS || '') === 'rs'
     const source = isJSON
       ? (body?.metadata as Record<string, unknown> || {})
       : Object.fromEntries(form!.entries())
-    const data = parseRequest({ ...source, beneficiary: isRS ? user.id : source.beneficiary })
-    const options = isRS ? [] : await staffOptions()
-    const beneficiary = isRS
-      ? { id: user.id, name: typeof user.user_metadata?.name === 'string' && user.user_metadata.name.trim() ? user.user_metadata.name.trim() : user.email || 'Utente R/S' }
-      : options.find(option => option.id === data.beneficiary)
+    const data = parseRequest({ ...source, beneficiary: canManage ? source.beneficiary : user.id })
+    const options = canManage ? await staffOptions() : []
+    const ownName = typeof user.user_metadata?.name === 'string' && user.user_metadata.name.trim()
+      ? user.user_metadata.name.trim() : user.email || (isRS ? 'Utente R/S' : 'Utente')
+    const beneficiary = canManage
+      ? options.find(option => option.id === data.beneficiary)
+      : { id: user.id, name: ownName }
     if (!beneficiary) throw new Error('Scegli un utente attivo per il rimborso')
-    if (isRS && data.beneficiary !== user.id) throw new Error('Un account R/S può richiedere rimborsi soltanto per sé')
+    if (!canManage && data.beneficiary !== user.id) throw new Error('Puoi inserire richieste di rimborso soltanto per te')
 
-    const creatorName = typeof user.user_metadata?.name === 'string' && user.user_metadata.name.trim()
-      ? user.user_metadata.name.trim() : user.email || 'Utente'
+    const creatorName = ownName
     const db = createAdminClient()
     const file = isJSON ? null : form!.get('file')
     let bytes: Uint8Array | null = null
