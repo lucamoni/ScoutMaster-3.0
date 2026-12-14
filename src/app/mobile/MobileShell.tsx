@@ -120,15 +120,15 @@ export function MobileShell({ children, userName, isRS, canManageSettings }: Pro
       <nav aria-label="Navigazione principale" className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_30px_rgba(15,41,60,0.09)] backdrop-blur-xl">
         <div className="mx-auto grid h-16 max-w-xl grid-cols-5">
           <Link href="/mobile" aria-current={pathname === '/mobile' ? 'page' : undefined} className={`flex flex-col items-center justify-center gap-1 text-[10px] font-semibold ${pathname === '/mobile' ? 'text-[#002B49]' : 'text-slate-500'}`}>
-            <Home className="h-5 w-5" />Home
+            <span className="mobile-nav-icon"><Home className="h-5 w-5" /></span><span>Home</span>
           </Link>
           {primary.map(({ href, label, icon: Icon }) => (
             <Link key={href} href={href} aria-current={isActive(href) ? 'page' : undefined} className={`flex flex-col items-center justify-center gap-1 px-1 text-[10px] font-semibold ${isActive(href) ? 'text-[#002B49]' : 'text-slate-500'}`}>
-              <Icon className="h-5 w-5" /><span className="max-w-full truncate">{label}</span>
+              <span className="mobile-nav-icon"><Icon className="h-5 w-5" /></span><span className="max-w-full truncate">{label}</span>
             </Link>
           ))}
           <button type="button" onClick={() => setMenuOpen(true)} className="flex flex-col items-center justify-center gap-1 text-[10px] font-semibold text-slate-500">
-            <Menu className="h-5 w-5" />Altro
+            <span className="mobile-nav-icon"><Menu className="h-5 w-5" /></span><span>Altro</span>
           </button>
         </div>
       </nav>
@@ -147,7 +147,7 @@ export function MobileShell({ children, userName, isRS, canManageSettings }: Pro
               {groups.map(group => (
                 <section key={group.label}>
                   <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">{group.label}</h2>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
                     {group.items.map(({ href, label, icon: Icon }) => (
                       <Link key={href} href={href} onClick={() => setMenuOpen(false)} aria-current={isActive(href) ? 'page' : undefined} className={`flex min-h-14 items-center gap-2 rounded-xl border px-3 py-3 text-sm font-semibold transition ${isActive(href) ? 'border-[#002B49] bg-sky-50 text-[#002B49]' : 'border-slate-200 text-slate-800 hover:bg-slate-50'}`}>
                         <Icon className="h-5 w-5 shrink-0 text-[#002B49]" /><span>{label}</span>
