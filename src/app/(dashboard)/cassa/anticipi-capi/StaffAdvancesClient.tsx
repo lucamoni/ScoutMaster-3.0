@@ -85,7 +85,8 @@ export default function StaffAdvancesClient({ year, canManage, canReturn = canMa
           body: JSON.stringify({ metadata: payload, filePath: attachment?.path || null, fileName: attachment?.fileName || null, fileSize: attachment?.size || 0 })
         })
       } catch (networkError) {
-        // The server may have committed the expense before the connection dropped; preserve the uploaded file.
+        // The cleanup endpoint refuses deletion when the server already linked the file to a saved expense.
+        if (attachment) await cleanupPrivateAttachment('staff_advance', form.id, attachment.path).catch(error => console.error('Verifica pulizia allegato spesa capi non riuscita:', error))
         throw networkError
       }
       if (response.redirected) {
