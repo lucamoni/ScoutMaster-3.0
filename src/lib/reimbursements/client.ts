@@ -1,6 +1,6 @@
 'use client'
 
-import { imageForRecognition } from '@/lib/ocr/receipt'
+import { uploadPrivateAttachment, cleanupPrivateAttachment } from '@/lib/privateAttachments/client'
 import { parseRequest } from './model'
 
 export type ExpenseFunding = '' | 'UNIT' | 'PERSONAL'
@@ -11,22 +11,24 @@ export type ReimbursementInput = {
 
 export async function submitReimbursement(input: ReimbursementInput, file: File | null) {
   parseRequest(input)
-  const data = new FormData()
-  for (const [key, value] of Object.entries(input)) data.set(key, value)
-  if (file) {
-    let upload = file
-    if (file.type.startsWith('image/')) {
-      const blob = await imageForRecognition(file, 2200)
-      if (blob !== file) upload = new File([blob], blob.type === 'image/jpeg' ? file.name.replace(/\.[^.]+$/, '') + '.jpg' : file.name, { type: blob.type })
+  let attachment: { path: string; fileName: string } | null = null
+  try {
+    if (file) attachment = await uploadPrivateAttachment('reimbursement', input.id, input as unknown as Record<string, unknown>, file)
+    const response = await fetch('/api/rimborsi', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ metadata: input, filePath: attachment?.path || null, fileName: attachment?.fileName || null })
+    })
+    if (response.redirected) throw Error('Accedi di nuovo prima di salvare la richiesta.')
+    const result = await response.json()
+    if (!response.ok) throw Error(result.error || 'Richiesta non salvata')
+    return result as { ok: true; id: string }
+  } catch (error) {
+    if (attachment) {
+      try { await cleanupPrivateAttachment('reimbursement', input.id, attachment.path) }
+      catch (cleanupError) { console.error('Allegato rimborso da verificare dopo errore di salvataggio:', cleanupError) }
     }
-    if (upload.size > 3145728) throw Error('Il file supera 3 MB. Riduci il documento prima di caricarlo.')
-    data.set('file', upload)
+    throw error
   }
-  const response = await fetch('/api/rimborsi', { method: 'POST', body: data })
-  if (response.redirected) throw Error('Accedi di nuovo prima di salvare la richiesta.')
-  const result = await response.json()
-  if (!response.ok) throw Error(result.error || 'Richiesta non salvata')
-  return result as { ok: true; id: string }
 }
 
 // The two destinations are mutually exclusive: personal advances never call the ledger writer.
