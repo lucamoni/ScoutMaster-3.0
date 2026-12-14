@@ -749,7 +749,7 @@ export default function SaldaOraClient({
                   <SelectTrigger className="min-h-11 text-base"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="Contanti">Contanti</SelectItem>
-                    <SelectItem value="Bonifico">Bonifico / Carta</SelectItem>
+                    <SelectItem value="Bonifico">Carta / Bonifico</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
