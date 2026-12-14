@@ -113,6 +113,6 @@ it('accepts a private Storage reference for files up to the upload API limit', (
   expect(parsed.fileUrl).toBe(storageUrl)
   expect(parsed.data).not.toHaveProperty('file_url')
   expect(parsed.data).toHaveProperty('mime_type', 'application/pdf')
-  expect(() => parseAnnualDocument({ year: '2025-2026', kind: 'file', item: { ...file, file_url: storageUrl } })).toThrow('File non valido')
+  expect(() => parseAnnualDocument({ year: '2025-2026', kind: 'file', item: { ...file, file_url: storageUrl } })).toThrow('PDF')
   expect(() => parseAnnualDocument({ year: '2026-2027', kind: 'file', item: { ...file, file_url: storageUrl, mime_type: 'image/png' } })).toThrow('Tipo di file')
 })
