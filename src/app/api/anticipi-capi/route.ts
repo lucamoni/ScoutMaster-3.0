@@ -11,16 +11,33 @@ import {listStaffShares} from '@/lib/staffAdvances/server'
 export const dynamic='force-dynamic'
 export async function GET(){try{const user=await freshUser((await requireApplicationUser()).user);const canManage=canValidateReimbursement(user,process.env.ADMIN_EMAILS||''),isRS=getAppRole(user,process.env.ADMIN_EMAILS||'')==='rs',canRequest=!canManage&&!isRS&&!!getStaffRole(user,process.env.ADMIN_EMAILS||'');return reply({shares:await listStaffShares(user),users:canManage?await advanceOptions():[],canManage,canRequest})}catch(e){return failure(e)}}
 export async function POST(request:Request){try{
- const user=await freshUser(await requireAuthenticatedUser());sameOrigin(request)
+ const user=await freshUser((await requireApplicationUser()).user);sameOrigin(request)
  if(!canValidateReimbursement(user,process.env.ADMIN_EMAILS||''))return reply({error:'Solo admin e tesoriere possono registrare anticipi della cassa'},403)
- if(Number(request.headers.get('content-length')||0)>4000000)throw Error('Allegato troppo grande: massimo 3 MB')
- const form=await request.formData(),payload=JSON.parse(String(form.get('payload')||'{}'));if(payload.confirmed!==true)throw Error('Conferma che la cassa abbia già pagato questa spesa')
+ const isJSON=request.headers.get('content-type')?.includes('application/json')||false
+ const body=isJSON?await request.json() as Record<string,unknown>:null
+ const form=isJSON?null:await request.formData()
+ const payload=isJSON?(body?.metadata as Record<string,unknown>||{}):JSON.parse(String(form!.get('payload')||'{}'))
+ if(payload.confirmed!==true)throw Error('Conferma che la cassa abbia già pagato questa spesa')
  const data=parseStaffExpense(payload),options=await advanceOptions(),creator=options.find(u=>u.id===user.id)
  if(!creator)throw Error('Account non abilitato')
  const shares=data.shares.map(s=>{const staff=options.find(u=>u.id===s.id);if(!staff)throw Error('Scegli utenti attivi per le quote');return{id:staff.id,name:staff.name,quota:s.quota/100}})
- const file=form.get('file');let bytes:Uint8Array|null=null,contentType='',filename:string|null=null,path:string|null=null
- if(file instanceof File&&file.size){contentType=validateReceiptFile(file);if(file.size>3145728)throw Error('File troppo grande: massimo 3 MB');bytes=new Uint8Array(await file.arrayBuffer());filename=file.name.slice(0,160);path=`${user.id}/${data.id}/${filename.normalize('NFKD').replace(/[^a-zA-Z0-9._-]/g,'_')}`}
- const fingerprint=createHash('sha256').update(JSON.stringify(data)).update(filename||'').update(bytes||'').digest('hex'),db=createAdminClient()
+ const file=isJSON?null:form!.get('file')
+ let bytes:Uint8Array|null=null,contentType='',filename:string|null=null,path:string|null=null
+ const db=createAdminClient()
+ if(isJSON){
+  filename=typeof body?.fileName==='string'?body.fileName.slice(0,160):null
+  path=typeof body?.filePath==='string'?body.filePath:null
+  if(path){
+   if(!filename||!path.startsWith(`${user.id}/${data.id}/`)||path.includes('..'))throw Error('Percorso allegato non valido')
+   const folder=`${user.id}/${data.id}`,basename=path.slice(folder.length+1)
+   const listed=await db.storage.from('anticipi-capi').list(folder,{limit:100,search:basename})
+   if(listed.error||!listed.data?.some(item=>item.name===basename))throw Error('Allegato non trovato nello spazio privato')
+  }else if(filename)throw Error('Percorso allegato mancante')
+ }else if(file instanceof File&&file.size){
+  contentType=validateReceiptFile(file);if(file.size>3145728)throw Error('Allegato troppo grande: usa il nuovo caricamento fino a 10 MB')
+  bytes=new Uint8Array(await file.arrayBuffer());filename=file.name.slice(0,160);path=`${user.id}/${data.id}/${filename.normalize('NFKD').replace(/[^a-zA-Z0-9._-]/g,'_')}`
+ }
+ const fingerprint=createHash('sha256').update(JSON.stringify(data)).update(filename||'').update(path||'').update(bytes||'').digest('hex')
  const checkExisting=()=>db.from('anticipi_capi').select('created_by,fingerprint').eq('id',data.id).maybeSingle()
  const existing=await checkExisting();if(existing.error)throw Error('Impossibile verificare la spesa')
  if(existing.data){if(existing.data.created_by===user.id&&existing.data.fingerprint===fingerprint)return reply({ok:true,id:data.id});throw Error('Spesa già salvata con dati diversi')}
