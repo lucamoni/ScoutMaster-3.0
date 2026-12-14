@@ -73,10 +73,11 @@ export async function DELETE(request: Request) {
     const path = typeof body.path === 'string' ? body.path : ''
     if (!path.startsWith(`${user.id}/${id}/`) || path.includes('..')) throw new Error('Percorso allegato non valido')
     const db = createAdminClient()
-    const table = kind === 'reimbursement' ? 'rimborsi' : 'anticipi_capi'
-    const { data: linked, error: lookupError } = await db.from(table).select('file_path').eq('id', id).maybeSingle()
-    if (lookupError) throw lookupError
-    if (linked?.file_path === path) throw new Error('Allegato già collegato a una richiesta salvata: non può essere eliminato da questa operazione')
+    const linked = kind === 'reimbursement'
+      ? await db.from('rimborsi').select('file_path').eq('id', id).maybeSingle()
+      : await db.from('anticipi_capi').select('file_path').eq('id', id).maybeSingle()
+    if (linked.error) throw linked.error
+    if (linked.data?.file_path === path) throw new Error('Allegato già collegato a una richiesta salvata: non può essere eliminato da questa operazione')
     const { error } = await db.storage.from(BUCKETS[kind]).remove([path])
     if (error) throw error
     return replyNoCache({ ok: true })
