@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ReceiptFilePicker } from '@/components/receipts/ReceiptFilePicker'
-import { imageForRecognition } from '@/lib/ocr/receipt'
+import { uploadPrivateAttachment, cleanupPrivateAttachment } from '@/lib/privateAttachments/client'
 import { todayInItaly, validDate, type StaffOption } from '@/lib/reimbursements/model'
 import { cents, parseStaffExpense, splitEqually, type StaffShare } from '@/lib/staffAdvances/model'
 
@@ -76,21 +76,24 @@ export default function StaffAdvancesClient({ year, canManage, canReturn = canMa
       if (!form.confirmed) throw Error('Conferma che la cassa ha già pagato questa spesa.')
       const payload = { ...form, year, shares: form.shares.map(row => ({ id: row.id, quota: row.quota })) }
       parseStaffExpense(payload)
-      const body = new FormData()
-      body.set('payload', JSON.stringify(payload))
-      if (file) {
-        let upload = file
-        if (file.type.startsWith('image/')) {
-          const blob = await imageForRecognition(file, 2200)
-          if (blob !== file) upload = new File([blob], blob.type === 'image/jpeg' ? `${file.name.replace(/\.[^.]+$/, '')}.jpg` : file.name, { type: blob.type })
-        }
-        if (upload.size > 3145728) throw Error('Il file supera 3 MB. Riduci il documento prima di caricarlo.')
-        body.set('file', upload)
+      let attachment: { path: string; fileName: string } | null = null
+      if (file) attachment = await uploadPrivateAttachment('staff_advance', form.id, payload, file)
+      let response: Response
+      try {
+        response = await fetch('/api/anticipi-capi', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ metadata: payload, filePath: attachment?.path || null, fileName: attachment?.fileName || null })
+        })
+      } catch (networkError) {
+        // The server may have committed the expense before the connection dropped; preserve the uploaded file.
+        throw networkError
       }
-      const response = await fetch('/api/anticipi-capi', { method: 'POST', body })
       if (response.redirected) throw Error('Accedi nuovamente prima di salvare la spesa.')
       const result = await response.json()
-      if (!response.ok) throw Error(result.error || 'Spesa non salvata')
+      if (!response.ok) {
+        if (attachment) await cleanupPrivateAttachment('staff_advance', form.id, attachment.path).catch(error => console.error('Pulizia allegato spesa capi non riuscita:', error))
+        throw Error(result.error || 'Spesa non salvata')
+      }
       setForm(null)
       setFile(null)
       await saved('Spesa registrata e quote da restituire assegnate ai capi.')
@@ -139,7 +142,7 @@ export default function StaffAdvancesClient({ year, canManage, canReturn = canMa
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><Label htmlFor="staff-expense-date">Data spesa</Label><Input id="staff-expense-date" className="text-base" type="date" required min={`${year.slice(0, 4)}-10-01`} max={lastDate} value={form.date} onChange={event => setForm({ ...form, date: event.target.value })} /></div><div><Label htmlFor="staff-expense-amount">Totale (€)</Label><Input id="staff-expense-amount" className="text-base" type="number" inputMode="decimal" min="0.01" max="1000000" step="0.01" required value={form.amount} onChange={event => setForm({ ...form, amount: event.target.value })} /></div></div>
       <div><Label htmlFor="staff-expense-method">La cassa ha pagato con</Label><select id="staff-expense-method" className={selectClass} value={form.method} onChange={event => setForm({ ...form, method: event.target.value })}><option value="Contanti">Contanti</option><option value="Bonifico">Carta / Bonifico</option></select></div>
       <section aria-labelledby="split-heading" className="space-y-2 rounded-lg border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><h3 id="split-heading" className="text-sm font-semibold">Capi e quote da restituire</h3><Button type="button" size="sm" variant="outline" onClick={divide}>Dividi in parti uguali</Button></div><p className="text-xs text-muted-foreground">Seleziona i capi, poi dividi il totale o inserisci quote personalizzate.</p>{users.map(user => { const share = form.shares.find(item => item.id === user.id); return <div key={user.id} className="flex items-center gap-3 py-1"><label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 shrink-0" checked={!!share} onChange={event => setForm({ ...form, shares: event.target.checked ? [...form.shares, { id: user.id, quota: '' }] : form.shares.filter(item => item.id !== user.id) })} /><span className="break-words">{user.name}</span></label>{share && <div className="w-28 shrink-0"><Label className="sr-only" htmlFor={`staff-quota-${user.id}`}>Quota di {user.name} (€)</Label><Input id={`staff-quota-${user.id}`} className="text-base" type="number" inputMode="decimal" min="0.01" max="1000000" step="0.01" required value={share.quota} onChange={event => setForm({ ...form, shares: form.shares.map(item => item.id === user.id ? { ...item, quota: event.target.value } : item) })} /></div>}</div> })}<p className="text-xs text-muted-foreground">Le quote devono sommare esattamente il totale. Eventuali centesimi vengono ripartiti automaticamente nelle parti uguali.</p></section>
-      <ReceiptFilePicker file={file} onChange={setFile} disabled={busy} description="Foto fino a 20 MB, ridotte prima dell’invio. PDF e altri documenti: massimo 3 MB." />
+      <ReceiptFilePicker file={file} onChange={setFile} disabled={busy} description="Foto e documenti: massimo 10 MB." />
       <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm"><input className="mt-0.5 h-4 w-4 shrink-0" type="checkbox" required checked={form.confirmed} onChange={event => setForm({ ...form, confirmed: event.target.checked })} /><span>Confermo che la cassa del reparto ha già pagato questa spesa e che le quote indicate devono essere restituite.</span></label>
       <Button className="w-full" type="submit">{busy ? 'Salvataggio…' : 'Registra spesa e quote da restituire'}</Button>
     </fieldset></form>}</DialogContent></Dialog>
