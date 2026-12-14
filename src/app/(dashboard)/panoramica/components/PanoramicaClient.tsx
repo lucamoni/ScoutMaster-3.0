@@ -322,7 +322,7 @@ export function PanoramicaClient({
                 </span>
               )}
             </div>
-            <Button size="sm" variant="ghost" className="h-7 text-xs text-agesci-blue font-semibold hover:bg-sky-50" onClick={() => window.location.href = pathname.startsWith('/mobile') ? '/mobile/uscite' : '/uscite'}>
+            <Button size="sm" variant="ghost" className="h-7 text-xs text-agesci-blue font-semibold hover:bg-sky-50" onClick={() => window.location.href = pathname.startsWith('/mobile') ? '/mobile/presenze' : '/uscite'}>
               Vedi Uscite →
             </Button>
           </div>
