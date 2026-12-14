@@ -728,7 +728,7 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
             </div>}
 
             <div className="border rounded-md overflow-hidden">
-              <div className="hidden sm:grid grid-cols-12 bg-muted p-3 text-xs font-semibold text-muted-foreground">
+              <div className="hidden md:grid grid-cols-12 bg-muted p-3 text-xs font-semibold text-muted-foreground">
                 <div className="col-span-3">Candidato</div>
                 <div className="col-span-2">Stato</div>
                 <div className="col-span-3">Specialità / Note</div>
@@ -740,12 +740,12 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
                   <div className="p-8 text-center text-muted-foreground">Nessun iscritto a questo evento.</div>
                 )}
                 {candidature.filter(c => c.evento_id === selectedEvento?.id).map(cand => (
-                  <div key={cand.id} className="grid grid-cols-1 sm:grid-cols-12 p-3 items-center gap-3 sm:gap-2 text-sm hover:bg-muted/10 transition-colors">
-                    <div className="sm:col-span-3 min-w-0 font-medium break-words sm:truncate" title={cand.ragazzi ? `${cand.ragazzi.nome} ${cand.ragazzi.cognome}` : cand.user_name || 'Account R/S'}>
+                  <div key={cand.id} className="grid grid-cols-1 md:grid-cols-12 p-3 items-center gap-3 md:gap-2 text-sm hover:bg-muted/10 transition-colors">
+                    <div className="md:col-span-3 min-w-0 font-medium break-words md:truncate" title={cand.ragazzi ? `${cand.ragazzi.nome} ${cand.ragazzi.cognome}` : cand.user_name || 'Account R/S'}>
                       {cand.ragazzi ? `${cand.ragazzi.nome} ${cand.ragazzi.cognome}` : cand.user_name || 'Account R/S'}
                     </div>
-                    <div className="sm:col-span-2 min-w-0">
-                      <span className="mb-1 block text-xs font-semibold text-muted-foreground sm:hidden">Stato iscrizione</span>
+                    <div className="md:col-span-2 min-w-0">
+                      <span className="mb-1 block text-xs font-semibold text-muted-foreground md:hidden">Stato iscrizione</span>
                       <Select value={cand.stato_iscrizione || ''} onValueChange={v => updateCandidatura(cand.id, 'stato_iscrizione', v)}>
                         <SelectTrigger className={`h-8 text-xs font-semibold ${
                           cand.stato_iscrizione === 'Accettato' ? 'text-green-600 border-green-200 bg-green-50' : 
@@ -764,8 +764,8 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="sm:col-span-3 min-w-0">
-                      <span className="mb-1 block text-xs font-semibold text-muted-foreground sm:hidden">Specialità / note</span>
+                    <div className="md:col-span-3 min-w-0">
+                      <span className="mb-1 block text-xs font-semibold text-muted-foreground md:hidden">Specialità / note</span>
                       <Input 
                         placeholder="Es. Elettricista / Note" 
                         className="h-8 text-xs" 
@@ -773,8 +773,8 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
                         onChange={e => updateCandidatura(cand.id, 'specialita_competenza_scelta', e.target.value)}
                       />
                     </div>
-                    <div className="sm:col-span-3 flex min-w-0 flex-wrap items-center justify-start gap-2 sm:justify-center">
-                      <span className="w-full text-xs font-semibold text-muted-foreground sm:hidden">Quota evento e metodo</span>
+                    <div className="md:col-span-3 flex min-w-0 flex-wrap items-center justify-start gap-2 md:justify-center">
+                      <span className="w-full text-xs font-semibold text-muted-foreground md:hidden">Quota evento e metodo</span>
                       <div className={`flex items-center space-x-1.5 border px-2 py-1 rounded text-xs transition-colors ${cand.quota_pagata ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-semibold' : 'bg-amber-50 border-amber-300 text-amber-800 font-medium'}`}>
                         <Checkbox 
                           id={`quota-${cand.id}`} 
@@ -795,7 +795,7 @@ export function BuonacacciaClient({ initialEventi, initialCandidature, ragazzi }
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="sm:col-span-1 flex justify-end gap-1 sm:justify-center">
+                    <div className="md:col-span-1 flex justify-end gap-1 md:justify-center">
                       {getWhatsAppLink(cand) && (
                         <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600 hover:text-green-700 hover:bg-green-50" onClick={() => window.open(getWhatsAppLink(cand)!, '_blank')} title="Invia promemoria WhatsApp">
                           <MessageCircle className="w-4 h-4" />
