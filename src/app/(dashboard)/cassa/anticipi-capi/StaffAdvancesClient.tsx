@@ -76,7 +76,7 @@ export default function StaffAdvancesClient({ year, canManage, canReturn = canMa
       if (!form.confirmed) throw Error('Conferma che la cassa ha già pagato questa spesa.')
       const payload = { ...form, year, shares: form.shares.map(row => ({ id: row.id, quota: row.quota })) }
       parseStaffExpense(payload)
-      let attachment: { path: string; fileName: string } | null = null
+      let attachment: { path: string; fileName: string; size: number } | null = null
       if (file) attachment = await uploadPrivateAttachment('staff_advance', form.id, payload, file)
       let response: Response
       try {
