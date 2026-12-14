@@ -16,9 +16,8 @@ const staffSections = [
     items: [
       { href: '/mobile/anagrafica', title: 'Anagrafica e squadriglie', description: 'Schede ragazzi, contatti e pattuglie', icon: Users, tone: 'bg-violet-50 text-violet-800' },
       { href: '/mobile/panoramica', title: 'Panoramica reparto', description: 'Situazione generale del reparto', icon: LayoutDashboard, tone: 'bg-sky-50 text-sky-800' },
-      { href: '/mobile/presenze', title: 'Presenze e uscite', description: 'Eventi, partecipanti e quote', icon: CalendarDays, tone: 'bg-blue-50 text-blue-800' },
+      { href: '/mobile/presenze', title: 'Presenze, uscite e campi', description: 'Eventi, partecipanti, presenze e quote', icon: CalendarDays, tone: 'bg-blue-50 text-blue-800' },
       { href: '/mobile/riunioni-reparto', title: 'Riunioni reparto', description: 'Registro e storico presenze', icon: ClipboardCheck, tone: 'bg-indigo-50 text-indigo-800' },
-      { href: '/mobile/uscite', title: 'Uscite e campi', description: 'Gestione eventi e attività', icon: Compass, tone: 'bg-emerald-50 text-emerald-800' },
       { href: '/mobile/buonacaccia', title: 'BuonaCaccia', description: 'Attività e collegamenti scout', icon: Compass, tone: 'bg-teal-50 text-teal-800' },
       { href: '/mobile/panoramica-mancanti', title: 'Quote mancanti', description: 'Controllo delle quote da ricevere', icon: AlertTriangle, tone: 'bg-orange-50 text-orange-800' },
     ],
