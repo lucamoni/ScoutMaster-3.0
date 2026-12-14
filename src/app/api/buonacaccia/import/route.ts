@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server'
 import { GoogleGenAI } from '@google/genai'
 import { createClient } from '@/lib/supabase/server'
-import { authorizationErrorResponse, requireAuthenticatedUser } from '@/lib/security/auth'
+import { authorizationErrorResponse, requireRole } from '@/lib/security/auth'
 import { getAnnualBoys } from '@/lib/annualRoster/server'
 import { getCurrentAnnoScout } from '@/lib/utils/payment'
 import { fetchBuonaCacciaHtml } from '@/lib/security/safeFetch'
 
 export async function POST(request: Request) {
   try {
-    await requireAuthenticatedUser()
+    await requireRole(['capo'])
     const { input } = await request.json()
 
     if (!input || !input.trim()) {
