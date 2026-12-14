@@ -37,8 +37,8 @@ export async function POST(request:Request){try{
   contentType=validateReceiptFile(file);if(file.size>3145728)throw Error('Allegato troppo grande: usa il nuovo caricamento fino a 10 MB')
   bytes=new Uint8Array(await file.arrayBuffer());filename=file.name.slice(0,160);path=`${user.id}/${data.id}/${filename.normalize('NFKD').replace(/[^a-zA-Z0-9._-]/g,'_')}`
  }
- const fingerprint=createHash('sha256').update(JSON.stringify(data)).update(filename||'').update(path||'').update(bytes||'').digest('hex')
- const checkExisting=()=>db.from('anticipi_capi').select('created_by,fingerprint').eq('id',data.id).maybeSingle()
+ const fingerprint=createHash('sha256').update(JSON.stringify(data)).update(filename||'').update(isJSON?String(body?.fileSize||''):path||'').update(bytes||'').digest('hex')
+ const checkExisting=()=>db.from('anticipi_capi').select('created_by,fingerprint,file_path').eq('id',data.id).maybeSingle()
  const existing=await checkExisting();if(existing.error)throw Error('Impossibile verificare la spesa')
  if(existing.data){if(existing.data.created_by===user.id&&existing.data.fingerprint===fingerprint)return reply({ok:true,id:data.id});throw Error('Spesa già salvata con dati diversi')}
  if(bytes&&path){const upload=await db.storage.from('anticipi-capi').upload(path,bytes,{contentType,upsert:false});if(upload.error)throw Error('Allegato non salvato. Ricarica l’elenco prima di riprovare.')}
