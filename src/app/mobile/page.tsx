@@ -68,7 +68,12 @@ export default async function MobileHomePage() {
   const user = data?.claims as { email?: string; app_metadata?: Record<string, unknown> } | undefined
   const role = user ? getAppRole(user, process.env.ADMIN_EMAILS || '') : null
   if (error || !user || !role) redirect('/login')
-  const actions = role === 'rs' ? rsActions : staffActions
+  const sections = (role === 'rs'
+    ? [{ title: 'Area Rover e Scolte', description: 'Le funzioni disponibili per il tuo account', items: rsActions }]
+    : staffSections).map(section => ({
+      ...section,
+      items: section.items.filter(item => item.href !== '/mobile/impostazioni' || role === 'admin'),
+    })).filter(section => section.items.length > 0)
 
   return (
     <div className="space-y-6">
