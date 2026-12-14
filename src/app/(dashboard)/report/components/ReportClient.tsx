@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Database } from '@/types/database.types'
 import { FileText, Download, FileSpreadsheet } from 'lucide-react'
@@ -35,6 +35,7 @@ export function ReportClient({
 }) {
   const [selectedRagazzo, setSelectedRagazzo] = useState<string>('')
   const router = useRouter()
+  const pathname = usePathname()
   useEffect(() => {
     const supabase = createClient()
     const refresh = () => router.refresh()
@@ -176,7 +177,7 @@ export function ReportClient({
             </p>
           </div>
           <a 
-            href="/report/bilancio-agesci"
+            href={pathname.startsWith('/mobile') ? '/mobile/report/bilancio-agesci' : '/report/bilancio-agesci'}
             className="w-full bg-green-700 text-white hover:bg-green-800 min-h-11 h-auto md:h-10 px-2 md:px-4 py-2 rounded-md text-xs md:text-sm text-center font-medium transition-colors flex items-center justify-center gap-2"
           >
             <FileSpreadsheet className="h-4 w-4" /> Apri Raccordo AGESCI
