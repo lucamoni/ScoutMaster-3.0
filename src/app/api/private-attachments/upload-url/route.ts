@@ -43,9 +43,9 @@ export async function POST(request: Request) {
     if (kind === 'staff_advance' && !canValidateReimbursement(user, process.env.ADMIN_EMAILS || '')) throw new Error('Solo admin e tesoriere possono registrare spese dei capi')
     if (kind === 'reimbursement') {
       const input = body.metadata && typeof body.metadata === 'object' ? body.metadata as Record<string, unknown> : {}
-      const isRS = role === 'rs'
-      const parsed = parseRequest({ ...input, beneficiary: isRS ? user.id : input.beneficiary })
-      if (isRS && parsed.beneficiary !== user.id) throw new Error('Un account R/S può richiedere rimborsi soltanto per sé')
+      const canManage = canValidateReimbursement(user, process.env.ADMIN_EMAILS || '')
+      const parsed = parseRequest({ ...input, beneficiary: canManage ? input.beneficiary : user.id })
+      if (!canManage && parsed.beneficiary !== user.id) throw new Error('Puoi caricare allegati soltanto per richieste intestate a te')
     } else {
       const payload = body.metadata && typeof body.metadata === 'object' ? body.metadata as Record<string, unknown> : {}
       if (payload.confirmed !== true) throw new Error('Conferma che la cassa abbia già pagato questa spesa')
