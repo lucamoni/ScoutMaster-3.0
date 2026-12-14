@@ -76,8 +76,8 @@ export default async function MobileHomePage() {
 
   return (
     <div className="space-y-6">
-      <section className="overflow-hidden rounded-3xl bg-[#002B49] p-5 text-white shadow-lg shadow-blue-950/10">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-sky-200">Gestionale di reparto</p>
+      <section className="relative isolate overflow-hidden rounded-[1.8rem] bg-gradient-to-br from-[#075477] via-[#003b5c] to-[#00243d] p-5 text-white shadow-xl shadow-sky-950/15 ring-1 ring-white/10">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-14 h-48 w-48 rounded-full border-[24px] border-white/[0.06]" /><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#ffcf58]">Gestionale di reparto</p>
         <h1 className="mt-2 text-2xl font-extrabold tracking-tight">ScoutMaster, tutto il reparto in tasca.</h1>
         <p className="mt-2 max-w-sm text-sm leading-6 text-slate-200">Le funzioni del gestionale organizzate in schermate e schede facili da usare sul telefono.</p>
         <div className="mt-5 flex items-center gap-2 text-xs font-semibold text-[#FFCF58]">
@@ -94,7 +94,7 @@ export default async function MobileHomePage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               {section.items.map(({ href, title, description, icon: Icon, tone }) => (
-                <Link key={href} href={href} className="group flex min-h-36 min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition active:scale-[0.98] hover:border-slate-300 hover:shadow-md">
+                <Link key={href} href={href} className="group flex min-h-36 min-w-0 flex-col rounded-[1.35rem] border border-slate-200/80 bg-white p-4 shadow-[0_5px_18px_rgba(15,41,60,0.045)] transition duration-200 active:scale-[0.98] hover:-translate-y-0.5 hover:border-sky-200 hover:shadow-lg">
                   <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${tone}`}><Icon className="h-5 w-5" /></span>
                   <span className="mt-3 text-sm font-bold leading-tight text-slate-900">{title}</span>
                   <span className="mt-1 text-xs leading-5 text-slate-500">{description}</span>
@@ -106,7 +106,7 @@ export default async function MobileHomePage() {
         ))}
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-4">
+      <section className="rounded-[1.35rem] border border-slate-200/80 bg-white p-4 shadow-[0_5px_18px_rgba(15,41,60,0.045)]">
         <p className="text-sm font-bold text-slate-900">Tutte le funzioni, sempre a portata di mano</p>
         <p className="mt-1 text-xs leading-5 text-slate-600">Le schermate mantengono le funzioni e i permessi del gestionale. La versione desktop resta separata e invariata.</p>
         <Link href="/" className="mt-3 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-[#002B49]">Apri gestionale desktop <ArrowRight className="h-4 w-4" /></Link>
