@@ -822,6 +822,21 @@ export default function AnagraficaClient({ initialData, initialPattuglie, initia
                   >
                     <Pencil className="h-4 w-4" />
                   </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Archivia ${ragazzo.nome} ${ragazzo.cognome}`}
+                    title="Archivia ragazzo"
+                    className="h-9 w-9 rounded-xl text-rose-600 hover:bg-rose-50 touch-min"
+                    onClick={() => {
+                      if (confirm(`Vuoi archiviare ${ragazzo.nome} ${ragazzo.cognome}?`)) {
+                        updateRagazzo(ragazzo.id, 'attivo', false)
+                      }
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
                 </div>
               </div>
 
