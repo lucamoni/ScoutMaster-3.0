@@ -35,10 +35,10 @@ export async function POST(request:Request){try{
   bytes=new Uint8Array(await file.arrayBuffer());filename=file.name.slice(0,160);path=`${user.id}/${data.id}/${filename.normalize('NFKD').replace(/[^a-zA-Z0-9._-]/g,'_')}`
  }
  if(isRS&&data.beneficiary!==user.id)throw Error('Un account R/S può richiedere rimborsi soltanto per sé')
- const fingerprint=createHash('sha256').update(JSON.stringify(data)).update(filename||'').update(path||'').update(bytes||'').digest('hex')
- const {data:existing,error:readError}=await db.from('rimborsi').select('created_by,fingerprint').eq('id',data.id).maybeSingle()
+ const fingerprint=createHash('sha256').update(JSON.stringify(data)).update(filename||'').update(isJSON?String(body?.fileSize||''):path||'').update(bytes||'').digest('hex')
+ const {data:existing,error:readError}=await db.from('rimborsi').select('created_by,fingerprint,file_path').eq('id',data.id).maybeSingle()
  if(readError)throw Error('Impossibile verificare la richiesta')
- if(existing){if(existing.created_by===user.id&&existing.fingerprint===fingerprint)return reply({ok:true,id:data.id});throw Error('Richiesta già salvata: ricarica la pagina per inserirne una nuova')}
+ if(existing){if(existing.created_by===user.id&&existing.fingerprint===fingerprint){if(path&&existing.file_path!==path)await db.storage.from('rimborsi').remove([path]);return reply({ok:true,id:data.id})}throw Error('Richiesta già salvata: ricarica la pagina per inserirne una nuova')}
  if(bytes&&path){const {error}=await db.storage.from('rimborsi').upload(path,bytes,{contentType,upsert:false});if(error)throw Error('Allegato non salvato. Riprova senza chiudere la finestra.')}
  const {error}=await db.from('rimborsi').insert({id:data.id,created_by:user.id,created_by_name:creator.name,beneficiary_id:beneficiary.id,beneficiary_name:beneficiary.name,anno_scout:data.year,data_spesa:data.date,importo:data.amount,categoria:data.category,momento_anno:data.period,note:data.note,file_path:path,file_name:filename,fingerprint})
  if(error){const check=await db.from('rimborsi').select('created_by,fingerprint').eq('id',data.id).maybeSingle();if(check.data?.created_by===user.id&&check.data.fingerprint===fingerprint)return reply({ok:true,id:data.id});if(path&&!check.error&&!check.data)await db.storage.from('rimborsi').remove([path]);throw Error('Richiesta non confermata: ricarica l’elenco prima di riprovare')}
