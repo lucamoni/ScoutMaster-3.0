@@ -23,7 +23,7 @@ export async function uploadPrivateAttachment(kind: PrivateAttachmentKind, id: s
     await cleanupPrivateAttachment(kind, id, signed.path).catch(cleanupError => console.error('Pulizia upload incompleto non riuscita:', cleanupError))
     throw new Error('Caricamento allegato non riuscito: ' + error.message)
   }
-  return { path: signed.path, fileName: file.name }
+  return { path: signed.path, fileName: file.name, size: file.size }
 }
 
 export async function cleanupPrivateAttachment(kind: PrivateAttachmentKind, id: string, path: string) {
