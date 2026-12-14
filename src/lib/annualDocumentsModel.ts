@@ -72,10 +72,11 @@ export function parseAnnualDocument(input: unknown) {
   const storagePrefix = 'storage://documenti-annuali/'
   const storagePath = item.file_url.startsWith(storagePrefix) ? item.file_url.slice(storagePrefix.length) : ''
   const [storageYear, storageBoyId, storageFileName, ...extraPath] = storagePath.split('/')
-  const storageMatch = /^\d{4}-\d{4}$/.test(storageYear || '') && uuid.test(storageBoyId || '') && /^[\da-f-]{36}\.(?:pdf|png|jpe?g|webp|gif|heic|heif)$/i.test(storageFileName || '') && extraPath.length === 0
+  const storageMatch = storageYear === year && storageBoyId === item.ragazzo_id && uuid.test(storageBoyId || '') && /^[\da-f-]{36}\.(?:pdf|png|jpe?g|webp|gif|heic|heif)$/i.test(storageFileName || '') && extraPath.length === 0
   if (!legacyMatch && !storageMatch) throw new AnnualDocumentInputError('Carica un PDF o una foto PNG, JPEG, WebP, GIF o HEIC')
   if (legacyMatch && (legacyMatch[2].length % 4 !== 0 || legacyMatch[2].length > 4 * 1024 * 1024)) throw new AnnualDocumentInputError('Documento precedente non valido')
-  if (storageMatch && typeof item.mime_type !== 'string') throw new AnnualDocumentInputError('Tipo di file non valido')
+  const storageMimeByExtension: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif' }
+  if (storageMatch && storageMimeByExtension[(storageFileName || '').split('.').pop()?.toLowerCase() || ''] !== item.mime_type) throw new AnnualDocumentInputError('Tipo di file non valido')
   const createdAt = typeof item.created_at === 'string' && !Number.isNaN(Date.parse(item.created_at)) ? item.created_at : new Date().toISOString()
   const tipoDocumento = text(item.tipo_documento, 'Categoria')
   const eventoId = item.evento_id == null ? null : text(item.evento_id, 'Evento', 36)
