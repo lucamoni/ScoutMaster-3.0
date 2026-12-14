@@ -6,15 +6,15 @@ import { Button } from '@/components/ui/button'
 import { Camera, Paperclip, X } from 'lucide-react'
 import { toast } from 'sonner'
 
-export function ReceiptFilePicker({ file, onChange, disabled = false, description }: {
-  file: File | null; onChange: (file: File | null) => void; disabled?: boolean; description?: string
+export function ReceiptFilePicker({ file, onChange, disabled = false, description, maxSize = 20 * 1024 * 1024 }: {
+  file: File | null; onChange: (file: File | null) => void; disabled?: boolean; description?: string; maxSize?: number
 }) {
   const id = useId()
   const choose = (event: React.ChangeEvent<HTMLInputElement>) => {
     const selected = event.target.files?.[0]
     event.target.value = ''
     if (!selected) return
-    try { validateReceiptFile(selected); onChange(selected) }
+    try { validateReceiptFile(selected); if (selected.size > maxSize) throw new Error(`Il file deve avere una dimensione massima di ${Math.round(maxSize / (1024 * 1024))} MB.`); onChange(selected) }
     catch (error) { toast.error(error instanceof Error ? error.message : 'File non valido') }
   }
   return (
