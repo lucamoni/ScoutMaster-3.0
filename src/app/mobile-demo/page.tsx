@@ -4,7 +4,7 @@ import { useState } from 'react'
 import {
   Home, CalendarDays, Wallet, CheckCircle2, FileText, Menu, X,
   ChevronRight, Search, SlidersHorizontal, CircleCheck, Circle,
-  ScanLine, Users, ArrowDownLeft, ArrowUpRight,
+  ScanLine, ArrowDownLeft, ArrowUpRight,
 } from 'lucide-react'
 
 type Tab = 'home' | 'presenze' | 'pagamenti' | 'cassa' | 'documenti'
@@ -110,7 +110,7 @@ export default function MobileDemoPage() {
             <section><p className="text-xs font-bold uppercase tracking-widest text-slate-500">Amministrazione</p><h1 className="mt-1 text-2xl font-black">Cassa & Spese</h1><p className="mt-1 text-sm text-slate-500">Riepilogo movimenti del reparto.</p></section>
             <div className="grid grid-cols-2 gap-3"><div className="rounded-2xl border bg-white p-4"><p className="text-xs text-slate-500">Entrate</p><p className="mt-1 text-2xl font-black text-emerald-700">{money(1240)}</p></div><div className="rounded-2xl border bg-white p-4"><p className="text-xs text-slate-500">Uscite</p><p className="mt-1 text-2xl font-black text-rose-700">{money(685)}</p></div></div>
             <div className="rounded-2xl border bg-white p-4"><p className="font-bold">Ultimi movimenti</p><div className="mt-3 space-y-4">{[{name:'Quota uscita reparto',date:'10 dic 2026',amount:45,in:true},{name:'Materiale attività',date:'9 dic 2026',amount:28.5,in:false},{name:'Quota mensile',date:'7 dic 2026',amount:20,in:true}].map(m => <div key={m.name} className="flex items-center gap-3"><span className={`rounded-xl p-2 ${m.in?'bg-emerald-50 text-emerald-700':'bg-rose-50 text-rose-700'}`}>{m.in?<ArrowDownLeft />:<ArrowUpRight />}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{m.name}</p><p className="text-xs text-slate-500">{m.date}</p></div><p className={`font-bold tabular-nums ${m.in?'text-emerald-700':'text-rose-700'}`}>{m.in?'+':'−'}{money(m.amount)}</p></div>)}</div></div>
-            <button onClick={() => setTab('documenti')} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border bg-white font-bold"><ScanLine className="h-5 w-5" />Apri scanner scontrino</button>
+            <button onClick={() => setTab('documenti')} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border bg-white font-bold"><FileText className="h-5 w-5" />Apri archivio documenti</button>
           </>}
 
           {tab === 'documenti' && <>
