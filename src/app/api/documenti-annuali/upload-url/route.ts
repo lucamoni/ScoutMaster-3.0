@@ -73,7 +73,11 @@ export async function DELETE(request: Request) {
     const path = typeof body.path === 'string' ? body.path : ''
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(boyId) || !path.startsWith(`${year}/${boyId}/`) || path.includes('..')) throw new Error('Percorso documento non valido')
     if (!await getAnnualBoy(year, boyId)) throw new Error('Il ragazzo non è presente nell’anno scout selezionato')
-    const { error } = await createAdminClient().storage.from(BUCKET).remove([path])
+    const db = createAdminClient()
+    const { data: linked, error: lookupError } = await db.from('documenti_annuali').select('id').eq('anno_scout', year).eq('kind', 'file').eq('file_url', `storage://${BUCKET}/${path}`).maybeSingle()
+    if (lookupError) throw lookupError
+    if (linked) throw new Error('Documento già collegato all’archivio: non può essere eliminato da questa operazione')
+    const { error } = await db.storage.from(BUCKET).remove([path])
     if (error) throw error
     return reply({ ok: true })
   } catch (error) { return failure(error) }
