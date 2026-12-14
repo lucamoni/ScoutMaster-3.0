@@ -115,3 +115,24 @@
 @media (min-width: 640px) {
   .mobile-app main { padding-top: 1.5rem; }
 }
+
+
+/* Navigation and accessibility refinements. */
+.mobile-app :where(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid rgba(14, 116, 144, .35);
+  outline-offset: 2px;
+}
+.mobile-app .mobile-nav-icon {
+  display: grid; width: 2rem; height: 1.65rem; place-items: center;
+  border-radius: 999px; transition: background-color .18s ease, color .18s ease;
+}
+.mobile-app nav[aria-label="Navigazione principale"] a[aria-current="page"] .mobile-nav-icon {
+  background: #e4f2f8; color: #075477;
+}
+.mobile-app nav[aria-label="Navigazione principale"] a[aria-current="page"],
+.mobile-app nav[aria-label="Navigazione principale"] button:active { color: #064568; }
+.mobile-app [role="dialog"] { box-shadow: 0 -18px 60px rgba(8, 47, 73, .2); }
+@media (max-width: 360px) {
+  .mobile-app nav[aria-label="Navigazione principale"] a,
+  .mobile-app nav[aria-label="Navigazione principale"] button { font-size: 9px; }
+}
