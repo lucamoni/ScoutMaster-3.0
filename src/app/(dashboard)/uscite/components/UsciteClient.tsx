@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input'
 import { TableRow, TableCell } from '@/components/ui/table'
 import { Settings2, Plus, Pencil, Trash2, CheckCheck, XCircle, CheckCircle2, Wallet } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog'
-import { loadAnnualDocuments, saveAnnualDocument } from '@/lib/annualDocuments'
+import { loadAnnualDocuments, saveAnnualDocument, deleteAnnualDocument } from '@/lib/annualDocuments'
 import type { ArchivedAnnualDocument } from '@/lib/annualDocumentsModel'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -71,36 +71,68 @@ export default function UsciteClient({
     if (!receiptTarget || !receiptFile) { toast.error('Carica la ricevuta del pagamento'); return }
     const amount = Number(receiptTarget.amount)
     if (!Number.isFinite(amount) || amount < 0) { toast.error('Inserisci una quota valida'); return }
-    if (!receiptFile.size || receiptFile.size > 3 * 1024 * 1024) { toast.error('La ricevuta deve essere inferiore a 3 MB'); return }
+    if (!receiptFile.size || receiptFile.size > 10 * 1024 * 1024) { toast.error('La ricevuta deve avere una dimensione massima di 10 MB'); return }
     setSavingReceipt(true)
+    let uploadedPath: string | null = null
+    let metadataSaved = false
     try {
-      const fileUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('File non leggibile'))
-        reader.onerror = () => reject(new Error('File non leggibile'))
-        reader.readAsDataURL(receiptFile)
+      const extension = receiptFile.name.split('.').pop()?.toLowerCase() || ''
+      const mimeByExtension: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', heif: 'image/heif' }
+      const mimeType = mimeByExtension[extension]
+      if (!mimeType) throw new Error('Formato non supportato: scegli un PDF o un’immagine')
+      const uploadUrlResponse = await fetch('/api/documenti-annuali/upload-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ year: currentYear, boyId: receiptTarget.boy.id, fileName: receiptFile.name, mimeType, size: receiptFile.size })
       })
+      const uploadUrlResult = await uploadUrlResponse.json()
+      if (!uploadUrlResponse.ok) throw new Error(uploadUrlResult.error || 'Impossibile preparare il caricamento')
+      uploadedPath = uploadUrlResult.path
+      const { error: storageUploadError } = await supabase.storage.from('documenti-annuali').uploadToSignedUrl(
+        uploadUrlResult.path, uploadUrlResult.token, receiptFile, { contentType: mimeType, upsert: false }
+      )
+      if (storageUploadError) throw storageUploadError
+
       const type = (receiptTarget.event.tipo_evento || '').toUpperCase() as 'CI' | 'CE'
       const item: ArchivedAnnualDocument = {
         id: `camp-${receiptTarget.event.id}-${receiptTarget.boy.id}`,
         ragazzo_id: receiptTarget.boy.id, ragazzo_nome: `${receiptTarget.boy.nome} ${receiptTarget.boy.cognome}`,
         titolo_documento: `Ricevuta ${type === 'CI' ? 'Campo Invernale' : 'Campo Estivo'} - ${receiptTarget.event.nome_evento}`,
         tipo_documento: `ricevuta_pagamento_${type.toLowerCase()}`,
-        file_name: receiptFile.name, file_url: fileUrl, mime_type: receiptFile.type,
+        file_name: receiptFile.name, file_url: `storage://documenti-annuali/${uploadedPath}`, mime_type: mimeType,
         created_at: new Date().toISOString(), evento_id: receiptTarget.event.id,
         tipo_evento: type, importo_pagato: amount, metodo_pagamento: receiptTarget.method
       }
       await saveAnnualDocument(currentYear, 'file', item)
+      metadataSaved = true
+
+      try {
+        const response = await fetch('/api/uscite/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ragazziIds: [receiptTarget.boy.id], eventoId: receiptTarget.event.id, riscosso: true, metodoPagamento: receiptTarget.method, quotaDovuta: amount, aggiornaMetodoEvento: false }) })
+        const result = await response.json()
+        if (!response.ok || !result.success) throw new Error(result.error || 'Pagamento non registrato in Cassa')
+        const updated = result.updatedPartecipazioni?.[0] as Partecipazione | undefined
+        if (updated) setPartecipazioni(prev => [...prev.filter(p => !(p.ragazzo_id === updated.ragazzo_id && p.evento_id === updated.evento_id)), updated])
+      } catch (syncError) {
+        try {
+          await deleteAnnualDocument(currentYear, 'file', item.id)
+          metadataSaved = false
+        } catch (cleanupError) {
+          console.error('Ricevuta archiviata ma pagamento non sincronizzato; cleanup da verificare:', cleanupError)
+        }
+        throw syncError
+      }
+
       setArchivedReceipts(prev => [item, ...prev.filter(file => file.id !== item.id)])
-      const response = await fetch('/api/uscite/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ragazziIds: [receiptTarget.boy.id], eventoId: receiptTarget.event.id, riscosso: true, metodoPagamento: receiptTarget.method, quotaDovuta: amount, aggiornaMetodoEvento: false }) })
-      const result = await response.json()
-      if (!response.ok || !result.success) throw new Error(result.error || 'Pagamento non registrato in Cassa')
-      const updated = result.updatedPartecipazioni?.[0] as Partecipazione | undefined
-      if (updated) setPartecipazioni(prev => [...prev.filter(p => !(p.ragazzo_id === updated.ragazzo_id && p.evento_id === updated.evento_id)), updated])
       toast.success('Ricevuta archiviata e pagamento registrato nella Cassa Reparto')
       setReceiptTarget(null); setReceiptFile(null)
       router.refresh()
     } catch (error) {
+      if (uploadedPath && !metadataSaved) {
+        await fetch('/api/documenti-annuali/upload-url', {
+          method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ year: currentYear, boyId: receiptTarget.boy.id, path: uploadedPath })
+        }).catch(() => undefined)
+      }
       toast.error(error instanceof Error ? error.message : 'Impossibile completare il pagamento')
     } finally { setSavingReceipt(false) }
   }
