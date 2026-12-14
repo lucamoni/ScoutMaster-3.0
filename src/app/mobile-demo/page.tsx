@@ -36,9 +36,9 @@ export default function MobileDemoPage() {
   ]
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900">
-      <div className="mx-auto min-h-screen max-w-lg bg-slate-50 shadow-xl">
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top_right,_rgba(14,116,144,0.10),_transparent_34rem)] bg-slate-100 text-slate-900">
+      <div className="mx-auto min-h-screen max-w-lg bg-[#f7f9fc] shadow-[0_18px_70px_rgba(15,41,60,0.12)] ring-1 ring-slate-200/70">
+        <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 shadow-[0_4px_18px_rgba(15,41,60,0.05)] backdrop-blur-xl">
           <div className="flex h-16 items-center justify-between px-4">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#002B49] text-lg font-black text-[#FFB81C]">S</div>
@@ -54,8 +54,8 @@ export default function MobileDemoPage() {
           </div>
 
           {tab === 'home' && <>
-            <section className="rounded-3xl bg-[#002B49] p-5 text-white">
-              <p className="text-xs font-semibold uppercase tracking-widest text-sky-200">Reparto · Anno scout 2026/27</p>
+            <section className="relative isolate overflow-hidden rounded-[1.8rem] bg-gradient-to-br from-[#075477] via-[#003b5c] to-[#00243d] p-5 text-white shadow-xl shadow-sky-950/15">
+              <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 h-52 w-52 rounded-full border-[26px] border-white/[0.06]" /><p className="text-xs font-semibold uppercase tracking-widest text-[#ffcf58]">Reparto · Anno scout 2026/27</p>
               <h1 className="mt-2 text-2xl font-black">Buongiorno, Capo!</h1>
               <p className="mt-1 text-sm text-sky-100">Ecco la situazione del reparto.</p>
               <div className="mt-5 grid grid-cols-2 gap-3">
@@ -69,7 +69,7 @@ export default function MobileDemoPage() {
                 { label: 'Pagamenti', value: '4 quote da saldare', icon: CheckCircle2, target: 'pagamenti' as Tab },
                 { label: 'Cassa & Spese', value: 'Movimenti e rimborsi', icon: Wallet, target: 'cassa' as Tab },
                 { label: 'Documenti', value: 'Archivio e ricevute', icon: FileText, target: 'documenti' as Tab },
-              ].map(item => <button key={item.label} onClick={() => setTab(item.target)} className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition active:scale-[.98]">
+              ].map(item => <button key={item.label} onClick={() => setTab(item.target)} className="rounded-[1.35rem] border border-slate-200/80 bg-white p-4 text-left shadow-[0_5px_18px_rgba(15,41,60,0.05)] transition duration-200 active:scale-[.98] hover:-translate-y-0.5 hover:shadow-lg">
                 <item.icon className="h-6 w-6 text-[#005B85]" /><p className="mt-3 font-bold">{item.label}</p><p className="mt-1 text-xs text-slate-500">{item.value}</p><ChevronRight className="ml-auto mt-2 h-4 w-4 text-slate-400" />
               </button>)}
             </div>
@@ -119,7 +119,7 @@ export default function MobileDemoPage() {
           </>}
         </main>
 
-        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-10px_30px_rgba(15,41,60,0.09)] backdrop-blur-xl">
           <div className="mx-auto grid h-16 max-w-lg grid-cols-5">{nav.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => { setTab(id); setQuery('') }} className={`flex flex-col items-center justify-center gap-1 text-[10px] font-bold ${tab === id ? 'text-[#002B49]' : 'text-slate-500'}`}><Icon className="h-5 w-5" />{label}</button>)}</div>
         </nav>
 
