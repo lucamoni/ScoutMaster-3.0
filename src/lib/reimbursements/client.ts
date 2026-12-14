@@ -11,24 +11,18 @@ export type ReimbursementInput = {
 
 export async function submitReimbursement(input: ReimbursementInput, file: File | null) {
   parseRequest(input)
-  let attachment: { path: string; fileName: string } | null = null
-  try {
-    if (file) attachment = await uploadPrivateAttachment('reimbursement', input.id, input as unknown as Record<string, unknown>, file)
-    const response = await fetch('/api/rimborsi', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ metadata: input, filePath: attachment?.path || null, fileName: attachment?.fileName || null })
-    })
-    if (response.redirected) throw Error('Accedi di nuovo prima di salvare la richiesta.')
-    const result = await response.json()
-    if (!response.ok) throw Error(result.error || 'Richiesta non salvata')
-    return result as { ok: true; id: string }
-  } catch (error) {
-    if (attachment) {
-      try { await cleanupPrivateAttachment('reimbursement', input.id, attachment.path) }
-      catch (cleanupError) { console.error('Allegato rimborso da verificare dopo errore di salvataggio:', cleanupError) }
-    }
-    throw error
+  const attachment = file ? await uploadPrivateAttachment('reimbursement', input.id, input as unknown as Record<string, unknown>, file) : null
+  const response = await fetch('/api/rimborsi', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ metadata: input, filePath: attachment?.path || null, fileName: attachment?.fileName || null, fileSize: attachment?.size || 0 })
+  })
+  if (response.redirected) throw Error('Accedi di nuovo prima di salvare la richiesta.')
+  const result = await response.json()
+  if (!response.ok) {
+    if (attachment) await cleanupPrivateAttachment('reimbursement', input.id, attachment.path).catch(error => console.error('Pulizia allegato rimborso non riuscita:', error))
+    throw Error(result.error || 'Richiesta non salvata')
   }
+  return result as { ok: true; id: string }
 }
 
 // The two destinations are mutually exclusive: personal advances never call the ledger writer.
