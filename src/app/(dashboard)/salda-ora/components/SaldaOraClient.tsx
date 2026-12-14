@@ -371,22 +371,20 @@ export default function SaldaOraClient({
       // non pagato a pagato. Un semplice salvataggio non deve sovrascrivere il metodo storico.
       const censusPaid = !modalSelections.censimento
       if (censusPaid !== wasCensusPaid) {
-        if (wasCensusPaid) {
-          const { data: previousMovement, error: previousMovementError } = await supabase
-            .from('registro_spese')
-            .select('metodo, data')
-            .eq('ragazzo_id', r.id)
-            .eq('riferimento_censimento_anno', normYear)
-            .maybeSingle()
-          if (previousMovementError) throw previousMovementError
-          previousCensusMovement = previousMovement
-        }
+        const { data: previousMovement, error: previousMovementError } = await supabase
+          .from('registro_spese')
+          .select('metodo, data')
+          .eq('ragazzo_id', r.id)
+          .eq('riferimento_censimento_anno', normYear)
+          .maybeSingle()
+        if (previousMovementError) throw previousMovementError
+        previousCensusMovement = previousMovement
         censusChangeAttempted = true
         const { error: censusError } = await annualBoyUpdate(
           r.id,
           { quota_censimento: censusPaid } as Database['public']['Tables']['ragazzi']['Update'],
           currentYear,
-          censusPaid ? { method: modalSelections.metodo } : undefined
+          censusPaid ? { method: previousCensusMovement?.metodo || modalSelections.metodo } : undefined
         )
         if (censusError) throw censusError
         setRagazzi(prev => prev.map(item => item.id === r.id ? { ...item, quota_censimento: censusPaid } : item))
@@ -436,7 +434,7 @@ export default function SaldaOraClient({
             savedQuote.id,
             month,
             shouldBePaid,
-            shouldBePaid ? modalSelections.metodo : undefined
+            shouldBePaid ? previousMonthlyMethods.get(month) || modalSelections.metodo : undefined
           )
         }
 
@@ -450,7 +448,8 @@ export default function SaldaOraClient({
       // per poter annullare eventuali salvataggi parziali.
       for (const eventoId of eventIdsToSettle) {
         attemptedEventIds.push(eventoId)
-        await syncEventoPagamento(r.id, eventoId, true, modalSelections.metodo)
+        const savedMethod = scoutParticipations.find(part => part.evento_id === eventoId)?.metodo_pagamento
+        await syncEventoPagamento(r.id, eventoId, true, savedMethod || modalSelections.metodo)
       }
 
       router.refresh()
