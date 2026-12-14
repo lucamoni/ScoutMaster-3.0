@@ -380,11 +380,16 @@ export default function SaldaOraClient({
         if (previousMovementError) throw previousMovementError
         previousCensusMovement = previousMovement
         censusChangeAttempted = true
+        const storedCensusMethod = previousCensusMovement?.metodo
+        const censusMethod: 'Contanti' | 'Bonifico' | 'Carta' =
+          storedCensusMethod === 'Contanti' || storedCensusMethod === 'Bonifico' || storedCensusMethod === 'Carta'
+            ? storedCensusMethod
+            : modalSelections.metodo
         const { error: censusError } = await annualBoyUpdate(
           r.id,
           { quota_censimento: censusPaid } as Database['public']['Tables']['ragazzi']['Update'],
           currentYear,
-          censusPaid ? { method: previousCensusMovement?.metodo || modalSelections.metodo } : undefined
+          censusPaid ? { method: censusMethod } : undefined
         )
         if (censusError) throw censusError
         setRagazzi(prev => prev.map(item => item.id === r.id ? { ...item, quota_censimento: censusPaid } : item))
