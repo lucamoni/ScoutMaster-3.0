@@ -1,7 +1,9 @@
 import { requireMobileStaff } from '../../requireMobileStaff'
 import DashboardPage from '../../../(dashboard)/cassa/archivio/page'
 
-export default async function MobileReceiptArchivePage() {
+type SearchParams = Promise<{ q?: string; from?: string; to?: string; page?: string }>
+
+export default async function MobileReceiptArchivePage({ searchParams }: { searchParams: SearchParams }) {
   await requireMobileStaff()
-  return <DashboardPage />
+  return <DashboardPage searchParams={searchParams} />
 }
