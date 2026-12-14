@@ -8,7 +8,7 @@ import {
   AlertTriangle, FileSpreadsheet, ShieldCheck, FolderArchive, Bell,
   Settings, Download, Globe, ScanLine,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { LogoutButton } from '@/components/layout/LogoutButton'
 
 type Props = {
@@ -26,6 +26,20 @@ const item = (href: string, label: string, icon: typeof Home): NavItem => ({ hre
 export function MobileShell({ children, userName, isRS, canManageSettings }: Props) {
   const pathname = usePathname()
   const [menuOpen, setMenuOpen] = useState(false)
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [menuOpen])
 
   const groups: NavGroup[] = isRS ? [
     { label: 'Area Rover e Scolte', items: [
@@ -46,6 +60,7 @@ export function MobileShell({ children, userName, isRS, canManageSettings }: Pro
     ] },
     { label: 'Cassa e pagamenti', items: [
       item('/mobile/pagamenti', 'Pagamenti da saldare', CheckCircle2),
+      item('/mobile/salda-ora', 'Salda ora', Banknote),
       item('/mobile/cassa', 'Cassa & Spese', Wallet),
       item('/mobile/cassa/ocr', 'Scansiona scontrino', ScanLine),
       item('/mobile/cassa/rimborsi', 'Spese anticipate e rimborsi', Wallet),
@@ -120,7 +135,7 @@ export function MobileShell({ children, userName, isRS, canManageSettings }: Pro
 
       {menuOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50" role="presentation" onClick={() => setMenuOpen(false)}>
-          <section role="dialog" aria-modal="true" aria-label="Menu ScoutMaster" className="w-full max-w-2xl rounded-t-3xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl" onClick={event => event.stopPropagation()}>
+          <section role="dialog" aria-modal="true" aria-label="Menu ScoutMaster" className="flex max-h-[82dvh] w-full max-w-2xl flex-col rounded-t-3xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl" onClick={event => event.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between px-1">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Menu completo</p>
@@ -128,7 +143,7 @@ export function MobileShell({ children, userName, isRS, canManageSettings }: Pro
               </div>
               <button type="button" onClick={() => setMenuOpen(false)} aria-label="Chiudi menu" className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100"><X className="h-5 w-5" /></button>
             </div>
-            <div className="max-h-[65dvh] space-y-4 overflow-y-auto overscroll-contain px-1 pb-2">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-1 pb-2">
               {groups.map(group => (
                 <section key={group.label}>
                   <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">{group.label}</h2>
