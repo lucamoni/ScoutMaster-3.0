@@ -16,7 +16,10 @@ export async function submitReimbursement(input: ReimbursementInput, file: File 
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ metadata: input, filePath: attachment?.path || null, fileName: attachment?.fileName || null, fileSize: attachment?.size || 0 })
   })
-  if (response.redirected) throw Error('Accedi di nuovo prima di salvare la richiesta.')
+  if (response.redirected) {
+    if (attachment) await cleanupPrivateAttachment('reimbursement', input.id, attachment.path).catch(error => console.error('Pulizia allegato rimborso non riuscita:', error))
+    throw Error('Accedi di nuovo prima di salvare la richiesta.')
+  }
   const result = await response.json()
   if (!response.ok) {
     if (attachment) await cleanupPrivateAttachment('reimbursement', input.id, attachment.path).catch(error => console.error('Pulizia allegato rimborso non riuscita:', error))
