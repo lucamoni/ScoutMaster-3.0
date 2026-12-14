@@ -15,10 +15,14 @@ const replyNoCache = (data: unknown, status = 200) => Response.json(data, { stat
 async function ensureBucket(bucket: string) {
   const storage = createAdminClient().storage
   const options = { public: false, fileSizeLimit: '10MB', allowedMimeTypes: ['image/jpeg','image/png','image/webp','image/heic','image/heif','application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','text/csv','text/plain','application/vnd.ms-excel'] }
-  const { error } = await storage.updateBucket(bucket, options)
-  if (error) {
-    const created = await storage.createBucket(bucket, options)
-    if (created.error && !/already exists|duplicate/i.test(created.error.message)) throw created.error
+  const { data, error: listError } = await storage.listBuckets()
+  if (listError) throw listError
+  if (data.some(item => item.name === bucket)) {
+    const { error } = await storage.updateBucket(bucket, options)
+    if (error) throw error
+  } else {
+    const { error } = await storage.createBucket(bucket, options)
+    if (error && !/already exists|duplicate/i.test(error.message)) throw error
   }
 }
 
