@@ -55,6 +55,7 @@ export async function POST(request: Request) {
     if (!await getAnnualBoy(year, boyId)) throw new Error('Il ragazzo non è presente nell’anno scout selezionato')
     if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_FILE_SIZE) throw new Error('Il documento deve avere una dimensione massima di 10 MB')
     if (!MIME_EXTENSIONS[mimeType]?.includes(extension)) throw new Error('Formato non supportato: scegli un PDF o un’immagine')
+    await ensurePrivateBucket()
     const path = `${year}/${boyId}/${crypto.randomUUID()}.${extension}`
     const { data, error } = await createAdminClient().storage.from(BUCKET).createSignedUploadUrl(path, { upsert: false })
     if (error || !data?.token) throw error || new Error('Impossibile preparare il caricamento')
