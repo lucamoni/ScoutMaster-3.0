@@ -74,8 +74,8 @@ export default async function MobileHomePage() {
     <div className="space-y-6">
       <section className="overflow-hidden rounded-3xl bg-[#002B49] p-5 text-white shadow-lg shadow-blue-950/10">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-sky-200">Gestionale di reparto</p>
-        <h1 className="mt-2 text-2xl font-extrabold tracking-tight">ScoutMaster, più semplice sul telefono.</h1>
-        <p className="mt-2 max-w-sm text-sm leading-6 text-slate-200">Accesso rapido alle attività quotidiane, con un'interfaccia pensata per lo smartphone.</p>
+        <h1 className="mt-2 text-2xl font-extrabold tracking-tight">ScoutMaster, tutto il reparto in tasca.</h1>
+        <p className="mt-2 max-w-sm text-sm leading-6 text-slate-200">Le funzioni del gestionale organizzate in schermate e schede facili da usare sul telefono.</p>
         <div className="mt-5 flex items-center gap-2 text-xs font-semibold text-[#FFCF58]">
           <span className="h-2 w-2 rounded-full bg-emerald-400" />Dati condivisi con il gestionale attuale
         </div>
