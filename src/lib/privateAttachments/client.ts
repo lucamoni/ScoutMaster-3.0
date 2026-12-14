@@ -19,7 +19,10 @@ export async function uploadPrivateAttachment(kind: PrivateAttachmentKind, id: s
   const signed = await prepared.json()
   if (!prepared.ok) throw new Error(signed.error || 'Impossibile preparare il caricamento')
   const { error } = await createClient().storage.from(signed.bucket).uploadToSignedUrl(signed.path, signed.token, file, { contentType: signed.contentType, upsert: false })
-  if (error) throw new Error('Caricamento allegato non riuscito: ' + error.message)
+  if (error) {
+    await cleanupPrivateAttachment(kind, id, signed.path).catch(cleanupError => console.error('Pulizia upload incompleto non riuscita:', cleanupError))
+    throw new Error('Caricamento allegato non riuscito: ' + error.message)
+  }
   return { path: signed.path, fileName: file.name }
 }
 
