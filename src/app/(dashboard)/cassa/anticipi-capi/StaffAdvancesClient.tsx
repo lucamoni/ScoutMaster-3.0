@@ -82,7 +82,7 @@ export default function StaffAdvancesClient({ year, canManage, canReturn = canMa
       try {
         response = await fetch('/api/anticipi-capi', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ metadata: payload, filePath: attachment?.path || null, fileName: attachment?.fileName || null })
+          body: JSON.stringify({ metadata: payload, filePath: attachment?.path || null, fileName: attachment?.fileName || null, fileSize: attachment?.size || 0 })
         })
       } catch (networkError) {
         // The server may have committed the expense before the connection dropped; preserve the uploaded file.
