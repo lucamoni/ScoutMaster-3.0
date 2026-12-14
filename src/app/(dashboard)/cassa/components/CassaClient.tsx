@@ -677,7 +677,7 @@ export default function CassaClient({
               </div>
               {editingSpesa?.foto_scontrino_url && <p className="text-xs text-muted-foreground break-all">Allegato attuale: {receiptFileName(editingSpesa.foto_scontrino_url)}. Carica un file per sostituirlo.</p>}
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={formData.ricevuta_presente ?? editingSpesa?.ricevuta_presente ?? false} onChange={event => setFormData({ ...formData, ricevuta_presente: event.target.checked })} /> Ricevuta presente (anche cartacea)</label>
-              <ReceiptFilePicker file={receiptFile} onChange={setReceiptFile} disabled={saving} description={!editingSpesa && funding === 'PERSONAL' && formData.tipo_movimento === 'USCITA' ? 'Foto ridotte prima dell’invio. PDF e altri documenti: massimo 3 MB.' : undefined} />
+              <ReceiptFilePicker file={receiptFile} onChange={setReceiptFile} disabled={saving} description={!editingSpesa && funding === 'PERSONAL' && formData.tipo_movimento === 'USCITA' ? 'Foto e documenti: massimo 10 MB.' : undefined} maxSize={!editingSpesa && funding === 'PERSONAL' && formData.tipo_movimento === 'USCITA' ? 10 * 1024 * 1024 : 20 * 1024 * 1024} />
               <Button type="submit" className="w-full" disabled={saving}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{!editingSpesa && formData.tipo_movimento === 'USCITA' && funding === 'PERSONAL' ? 'Salva richiesta di rimborso' : `Salva movimento${receiptFile ? ' e allegato' : ''}`}</Button>
             </fieldset></form>
           </DialogContent>
