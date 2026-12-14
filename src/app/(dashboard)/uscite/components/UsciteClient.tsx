@@ -113,13 +113,10 @@ export default function UsciteClient({
         const updated = result.updatedPartecipazioni?.[0] as Partecipazione | undefined
         if (updated) setPartecipazioni(prev => [...prev.filter(p => !(p.ragazzo_id === updated.ragazzo_id && p.evento_id === updated.evento_id)), updated])
       } catch (syncError) {
-        try {
-          await deleteAnnualDocument(currentYear, 'file', item.id)
-          metadataSaved = false
-        } catch (cleanupError) {
-          console.error('Ricevuta archiviata ma pagamento non sincronizzato; cleanup da verificare:', cleanupError)
-        }
-        throw syncError
+        // Keep the receipt: a lost response can happen after the payment transaction committed.
+        // Removing the document here could erase evidence for a payment that actually succeeded.
+        console.error('Ricevuta archiviata; verifica la sincronizzazione del pagamento:', syncError)
+        throw new Error('Ricevuta archiviata, ma non è stato possibile confermare la sincronizzazione del pagamento. Verifica la quota prima di riprovare.')
       }
 
       setArchivedReceipts(prev => [item, ...prev.filter(file => file.id !== item.id)])
