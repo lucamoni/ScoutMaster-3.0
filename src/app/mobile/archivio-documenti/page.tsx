@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { requireMobileStaff } from '../requireMobileStaff'
 import { getAnnualBoys } from '@/lib/annualRoster/server'
 import { getWorkingYear } from '@/lib/workingYear'
 import { createClient } from '@/lib/supabase/server'
@@ -8,6 +9,7 @@ import { ArchivioDocumentiClient } from '@/app/(dashboard)/archivio-documenti/co
 export const dynamic = 'force-dynamic'
 
 export default async function MobileArchivioDocumentiPage() {
+  await requireMobileStaff()
   const supabase = await createClient()
   const { data: yearSetting } = await supabase
     .from('impostazioni')
