@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     const eventId = typeof input.evento_id === 'string' ? input.evento_id : ''
     if (!uuid.test(eventId)) throw new Error('Evento non valido')
 
-    const db = createAdminClient()
+    const db = createAdminClient() as any
     const { data: event, error: eventError } = await db
       .from('eventi_buonacaccia')
       .select('id,branca')
@@ -72,7 +72,7 @@ export async function DELETE(request: Request) {
     const id = typeof input.id === 'string' ? input.id : ''
     if (!uuid.test(id)) throw new Error('Candidatura non valida')
 
-    const db = createAdminClient()
+    const db = createAdminClient() as any
     const { data: existing, error: readError } = await db
       .from('candidature_buonacaccia')
       .select('id')
