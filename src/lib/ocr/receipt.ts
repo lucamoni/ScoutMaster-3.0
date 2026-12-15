@@ -158,11 +158,12 @@ export async function scanReceiptLocally(
   file: Blob,
   categories: string[],
   onImagePrepared?: (image: Blob) => void,
+  maxDimension = 1600,
 ): Promise<ReceiptOcrResult> {
   // Prepare a small OCR copy before loading the model runtime. On iOS PWAs,
   // initializing WASM/OpenCV while a full-resolution photo is decoded can
   // create a short-lived memory spike and terminate the standalone web app.
-  const image = await imageForRecognition(file)
+  const image = await imageForRecognition(file, maxDimension)
   onImagePrepared?.(image)
   const engine = await getEngine()
   try {

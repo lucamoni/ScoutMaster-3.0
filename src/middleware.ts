@@ -4,12 +4,14 @@ import { updateSession } from '@/lib/supabase/middleware'
 
 export async function middleware(request: NextRequest) {
   const isAuthRoute = request.nextUrl.pathname.startsWith('/login')
+  // Public, read-only visual demo: contains mock data only and never calls Supabase.
+  const isMobileDemoRoute = request.nextUrl.pathname === '/mobile-demo'
   const hasSupabaseConfig =
     Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
     Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
 
   if (!hasSupabaseConfig) {
-    if (isAuthRoute) {
+    if (isAuthRoute || isMobileDemoRoute) {
       return NextResponse.next()
     }
 

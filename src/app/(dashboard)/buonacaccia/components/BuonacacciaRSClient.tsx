@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { CalendarDays, MapPin, ExternalLink, Loader2, CheckCircle2 } from 'lucide-react'
@@ -12,7 +11,6 @@ const dateLabel = (value?: string|null) => value ? new Date(value+'T12:00:00').t
 const money = (value?: number|null) => value == null ? null : new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR'}).format(Number(value))
 
 export default function BuonacacciaRSClient({ eventi: initialEvents, candidature: initialCandidatures }: { eventi: EventRow[]; candidature: CandidatureRow[] }) {
-  const db = createClient() as any
   const [events] = useState(initialEvents)
   const [candidatures,setCandidatures] = useState(initialCandidatures)
   const [busy,setBusy] = useState<string|null>(null)
@@ -22,18 +20,19 @@ export default function BuonacacciaRSClient({ eventi: initialEvents, candidature
     setBusy(event.id)
     try {
       const current = candidatures.find(item => item.evento_id === event.id)
+      const response = await fetch('/api/buonacaccia/rs-candidature', {
+        method: current ? 'DELETE' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(current ? { id: current.id } : { evento_id: event.id }),
+      })
+      const payload = await response.json()
+      if (!response.ok) throw new Error(payload.error || 'Operazione non riuscita')
+
       if (current) {
-        const { error } = await db.from('candidature_buonacaccia').delete().eq('id',current.id).eq('user_id',(await db.auth.getUser()).data.user?.id)
-        if (error) throw error
         setCandidatures(rows => rows.filter(item => item.id !== current.id))
         toast.success('Candidatura annullata')
-      } else {
-        const { data: authData, error: authError } = await db.auth.getUser()
-        if (authError || !authData.user) throw new Error('Sessione non valida: accedi nuovamente')
-        const row = { id: crypto.randomUUID(), evento_id:event.id, ragazzo_id:null, user_id:authData.user.id, stato_iscrizione:'Interessato', quota_pagata:false, metodo_pagamento:null, data_candidatura:new Date().toISOString(), note:null }
-        const { error } = await db.from('candidature_buonacaccia').insert(row)
-        if (error) throw error
-        setCandidatures(rows => [...rows,{ id:row.id,evento_id:event.id,user_id:row.user_id,stato_iscrizione:row.stato_iscrizione,data_candidatura:row.data_candidatura }])
+      } else if (payload.candidature) {
+        setCandidatures(rows => [...rows, payload.candidature as CandidatureRow])
         toast.success('Candidatura inviata allo staff')
       }
     } catch (error) {

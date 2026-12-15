@@ -27,7 +27,7 @@ import {
 } from 'lucide-react'
 import { createBrowserClient } from '@supabase/ssr'
 import { toast } from 'sonner'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { calculateScoutDebt, getScoutMonthsUpTo } from '@/lib/utils/debts'
 import { normalizeAnnoScout } from '@/lib/utils/payment'
 import { validWorkingYear } from '@/lib/utils/workingYear'
@@ -72,6 +72,7 @@ export function PanoramicaClient({
   const [isProcessing, setIsProcessing] = useState<string | null>(null)
 
   const router = useRouter()
+  const pathname = usePathname()
   useEffect(() => { setRagazzi(initialRagazzi) }, [initialRagazzi])
   useEffect(() => { setQuoteState(quote) }, [quote])
   useEffect(() => { setPartecipazioniState(partecipazioni) }, [partecipazioni])
@@ -321,7 +322,7 @@ export function PanoramicaClient({
                 </span>
               )}
             </div>
-            <Button size="sm" variant="ghost" className="h-7 text-xs text-agesci-blue font-semibold hover:bg-sky-50" onClick={() => window.location.href = '/uscite'}>
+            <Button size="sm" variant="ghost" className="h-7 text-xs text-agesci-blue font-semibold hover:bg-sky-50" onClick={() => window.location.href = pathname.startsWith('/mobile') ? '/mobile/presenze' : '/uscite'}>
               Vedi Uscite →
             </Button>
           </div>
