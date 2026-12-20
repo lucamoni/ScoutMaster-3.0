@@ -48,7 +48,7 @@ interface ArchivedDocumentFile {
   file_url: string
   mime_type: string
   created_at: string
-  validita_tipo?: 'annual' | 'range' | 'forever'
+  validita_tipo?: 'annual' | 'range' | 'forever' | null
   validita_dal?: string | null
   validita_al?: string | null
   evento_id?: string | null
@@ -106,7 +106,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
   }
 
   const expiryLabel = (file: ArchivedDocumentFile) => !file.scadenza ? null : new Date(`${file.scadenza}T00:00:00`).getTime() < new Date(new Date().toDateString()).getTime() ? 'Tessera sanitaria scaduta' : 'Tessera sanitaria valida'
-  const validityLabel = (file: ArchivedDocumentFile) => file.validita_tipo === 'forever' ? 'Validità: per sempre' : file.validita_tipo === 'range' && file.validita_dal && file.validita_al ? `Validità: dal ${new Date(file.validita_dal).toLocaleDateString('it-IT')} al ${new Date(file.validita_al).toLocaleDateString('it-IT')}` : 'Validità: anno scout'
+  const validityLabel = (file: ArchivedDocumentFile) => file.validita_tipo === 'forever' ? 'Validità: per sempre' : file.validita_tipo === 'range' && file.validita_dal && file.validita_al ? `Validità: dal ${new Date(file.validita_dal).toLocaleDateString('it-IT')} al ${new Date(file.validita_al).toLocaleDateString('it-IT')}`  : file.validita_tipo === 'annual' ? 'Validità: anno scout' : ''
 
   const cleanFileNameToTitle = (fileName: string) => {
     return fileName
