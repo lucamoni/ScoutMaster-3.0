@@ -116,3 +116,12 @@ it('rejects invalid or incomplete date-range validity', () => {
   expect(() => parseAnnualDocument({ year: '2026-2027', kind: 'file', item: { ...file, validita_tipo: 'range', validita_dal: '2026-01-02', validita_al: '2026-01-01' } })).toThrow('intervallo')
   expect(() => parseAnnualDocument({ year: '2026-2027', kind: 'file', item: { ...file, validita_tipo: 'range', validita_dal: '2026-01-01' } })).toThrow('intervallo')
 })
+
+
+it('requires and stores an explicit expiry date for health card documents', () => {
+  const tessera = { ...file, id: 'health-card-one', tipo_documento: 'tessera_sanitaria', titolo_documento: 'Tessera Sanitaria' }
+  expect(() => parseAnnualDocument({ year: '2026-2027', kind: 'file', item: tessera })).toThrow('scadenza della tessera sanitaria')
+  const parsed = parseAnnualDocument({ year: '2026-2027', kind: 'file', item: { ...tessera, scadenza: '2028-04-30' } })
+  expect(parsed.data).toMatchObject({ tipo_documento: 'tessera_sanitaria', scadenza: '2028-04-30' })
+  expect(() => parseAnnualDocument({ year: '2026-2027', kind: 'file', item: { ...tessera, scadenza: '2028-02-31' } })).toThrow('data di scadenza valida')
+})
