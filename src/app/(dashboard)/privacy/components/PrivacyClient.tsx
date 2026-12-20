@@ -378,7 +378,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
 
     try {
       await autoArchiveScannedFile(scout.id, `${scout.nome} ${scout.cognome}`, getCategoryLabel(selectedCategory), { ...(selectedCategory === 'ricevuta_censimento' ? { importo_pagato: censusAmount, metodo_pagamento: censusReceiptMethod } : {}), validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null })
-      if (!['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce', 'ricevuta_censimento', 'ricevuta_pagamento_ci', 'ricevuta_pagamento_ce'].includes(selectedCategory)) {
+      if (!['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce', 'ricevuta_censimento', 'ricevuta_pagamento_ci', 'ricevuta_pagamento_ce', 'Certificato Medico'].includes(selectedCategory)) {
         const categoryDocId = `category_${selectedCategory}_${scout.id}`
         await saveCustomDocToDb({ ragazzo_id: scout.id, doc_id: categoryDocId, titolo: getCategoryLabel(selectedCategory), consegnato: true })
       }
@@ -426,7 +426,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       await autoArchiveScannedFile(data.id, `${data.nome} ${data.cognome}`, getCategoryLabel(selectedCategory), { validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null })
       const isSystemField = ['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce'].includes(selectedCategory)
       if (!isSystemField) await saveCustomDocToDb({ ragazzo_id: data.id, doc_id: `category_${selectedCategory}_${data.id}`, titolo: getCategoryLabel(selectedCategory), consegnato: true })
-      const { data: updated, error: updateError } = await annualBoyUpdate(data.id, isSystemField ? { [selectedCategory]: true } : {}, currentYear)
+      const { data: updated, error: updateError } = isSystemField ? await annualBoyUpdate(data.id, { [selectedCategory]: true }, currentYear) : { data, error: null }
       if (updateError) throw updateError
 
       toast.success(`Nuovo ragazzo ${data.nome} ${data.cognome} aggiunto ed archiviato!`)
