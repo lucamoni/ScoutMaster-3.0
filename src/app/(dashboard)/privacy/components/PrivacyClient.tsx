@@ -325,18 +325,12 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   }
 
   const handleDeleteArchivedFile = async (fileId: string) => {
-    if (!confirm('Eliminare definitivamente questo file dall’archivio? La spunta di consegna cartacea resterà invariata.')) return
+    if (!confirm('Spostare questo file nel cestino? Potrai recuperarlo da Impostazioni > Cestino documenti.')) return
     try {
-      const archived = archivedFiles.find(file => file.id === fileId)
       await deleteAnnualDocument(currentYear, 'file', fileId)
       setArchivedFiles(previous => previous.filter(file => file.id !== fileId))
-      if (archived?.tipo_documento === 'ricevuta_censimento') {
-        const { error } = await annualBoyUpdate(archived.ragazzo_id, { ricevuta_censimento: false }, currentYear)
-        if (error) toast.warning('File eliminato, ma la flag censimento non è stata aggiornata')
-        else setRagazzi(previous => previous.map(person => person.id === archived.ragazzo_id ? { ...person, ricevuta_censimento: false } : person))
-      }
-      toast.success('File eliminato dall’archivio')
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'File non eliminato. Riprova.') }
+      toast.success('File spostato nel cestino')
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'File non spostato nel cestino. Riprova.') }
   }
 
   const handleDeleteLegacyFile = async (fileId: string) => {
