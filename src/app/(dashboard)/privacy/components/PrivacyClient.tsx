@@ -460,7 +460,6 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     }
   }
 
-  const isCategoryActive = (key: string) => { const category = categories.find(item => item.key === key); return category ? category.active && !category.deleted : true }
   const visibleCategories = categories.filter(category => category.active && !category.deleted)
 
   const hasArchivedFile = (ragazzoId: string, fieldType: PrivacyField) => {
@@ -949,7 +948,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                           <Badge variant="outline" className="text-[10px] bg-slate-50">{af.tipo_documento}</Badge>
                         </div>
                         <div className="text-[11px] text-slate-500">
-                          {af.ragazzo_nome} • {af.file_name} • {new Date(af.created_at).toLocaleDateString()}
+                          {af.ragazzo_nome} • {af.file_name} • {new Date(af.created_at).toLocaleDateString()} • {af.validita_tipo === 'forever' ? 'Per sempre' : af.validita_tipo === 'range' ? `Dal ${af.validita_dal || '?'} al ${af.validita_al || '?'}` : 'Anno scout'}
                         </div>
                       </div>
 
