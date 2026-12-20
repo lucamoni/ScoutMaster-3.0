@@ -103,3 +103,16 @@ it('normalizes the former quota_censimento label to the single ricevuta_censimen
   expect(records[0].dati).toMatchObject({ tipo_documento: 'quota_censimento' })
   expect(groupAnnualDocuments(records, '2026-2027').archivedFiles[0].tipo_documento).toBe('ricevuta_censimento')
 })
+
+it('stores annual, permanent and date-range validity on archived documents', () => {
+  const annual = parseAnnualDocument({ year: '2026-2027', kind: 'file', item: { ...file, validita_tipo: 'annual' } })
+  expect(annual.data).toMatchObject({ validita_tipo: 'annual', validita_dal: null, validita_al: null })
+  const forever = parseAnnualDocument({ year: '2026-2027', kind: 'file', item: { ...file, validita_tipo: 'forever' } })
+  expect(forever.data).toMatchObject({ validita_tipo: 'forever', validita_dal: null, validita_al: null })
+  const range = parseAnnualDocument({ year: '2026-2027', kind: 'file', item: { ...file, validita_tipo: 'range', validita_dal: '2026-01-01', validita_al: '2027-01-01' } })
+  expect(range.data).toMatchObject({ validita_tipo: 'range', validita_dal: '2026-01-01', validita_al: '2027-01-01' })
+})
+it('rejects invalid or incomplete date-range validity', () => {
+  expect(() => parseAnnualDocument({ year: '2026-2027', kind: 'file', item: { ...file, validita_tipo: 'range', validita_dal: '2026-01-02', validita_al: '2026-01-01' } })).toThrow('intervallo')
+  expect(() => parseAnnualDocument({ year: '2026-2027', kind: 'file', item: { ...file, validita_tipo: 'range', validita_dal: '2026-01-01' } })).toThrow('intervallo')
+})
