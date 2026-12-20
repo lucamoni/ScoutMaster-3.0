@@ -555,7 +555,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     const files = archivedFiles.filter(file => file.ragazzo_id === r.id && file.tipo_documento === category.key)
     const statusId = `category_${category.key}_${r.id}`
     const savedStatus = customDocs.find(doc => doc.doc_id === statusId)
-    const metadataSource = savedStatus || files[0]
+    const metadataSource = { ...files[0], ...savedStatus }
     const status = savedStatus?.consegnato ?? files.length > 0
     const validityLabel = metadataSource?.validita_tipo === 'forever' ? 'Per sempre' : metadataSource?.validita_tipo === 'range' ? `Dal ${metadataSource.validita_dal || '?'} al ${metadataSource.validita_al || '?'}` : metadataSource?.validita_tipo === 'annual' ? 'Anno scout' : ''
     const metadataLabel = [metadataSource?.scadenza ? `Scad. ${new Date(`${metadataSource.scadenza}T00:00:00`).toLocaleDateString('it-IT')}` : '', validityLabel].filter(Boolean).join(' · ')
@@ -570,7 +570,9 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
           const entered = window.prompt(`Scadenza per ${category.label} (AAAA-MM-GG)`, scadenza || '')
           if (entered === null) return
           scadenza = entered.trim() || null
-          if (scadenza && !/^\\d{4}-\\d{2}-\\d{2}$/.test(scadenza)) { toast.error('Inserisci la data nel formato AAAA-MM-GG'); return }
+          if (!scadenza) { toast.error('Inserisci la scadenza richiesta per questa categoria'); return }
+          const parsedExpiry = new Date(`${scadenza}T00:00:00`)
+          if (Number.isNaN(parsedExpiry.getTime()) || parsedExpiry.toISOString().slice(0, 10) !== scadenza) { toast.error('Inserisci una data di scadenza valida'); return }
         }
         if (consegnato && category.gestisciValidita) {
           const choice = window.prompt(`Validità per ${category.label}: annual = anno scout, range = dal/al, forever = per sempre`, validita_tipo || 'annual')
