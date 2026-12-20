@@ -110,7 +110,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const [isScanning, setIsScanning] = useState(false)
   const [scanResult, setScanResult] = useState<any>(null)
   const [selectedCategory, setSelectedCategory] = useState<string>('foglio_privacy_firmato')
-  const isTesseraSanitaria = /tessera[ _-]*sanitaria/i.test(`${selectedCategory} ${getCategoryLabel(selectedCategory)}`)
+  const isTesseraSanitaria = /tessera[ _-]*sanitaria/i.test(`${selectedCategory} ${categories.find(category => category.key === selectedCategory)?.label || ''}`)
   const [shouldUpdateAnagrafica, setShouldUpdateAnagrafica] = useState<boolean>(true)
   const [scannedFileObj, setScannedFileObj] = useState<File | null>(null)
   const [censusReceiptAmount, setCensusReceiptAmount] = useState('')
