@@ -1,6 +1,6 @@
 import { authorizationErrorResponse, requireAuthenticatedUser, requireRole } from '@/lib/security/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { getAnnualBoy } from '@/lib/annualRoster/server'
+import { getAnnualBoy, writeAnnualBoy } from '@/lib/annualRoster/server'
 import { AnnualDocumentInputError, documentId, documentKind, documentYear, groupAnnualDocuments, parseAnnualDocument, documentFileUrl, type AnnualDocumentRecord } from '@/lib/annualDocumentsModel'
 
 export const dynamic = 'force-dynamic'
@@ -124,12 +124,36 @@ export async function PATCH(request: Request) {
     if (body?.action !== 'restore') throw new AnnualDocumentInputError('Operazione cestino non valida')
     const year = documentYear(body?.year, true)
     const id = documentId(body?.id)
-    const { data, error } = await createAdminClient().from('documenti_annuali')
+    const db = createAdminClient()
+    const { data, error } = await db.from('documenti_annuali')
       .update({ deleted_at: null, updated_at: new Date().toISOString() })
       .eq('anno_scout', year).eq('kind', 'file').eq('id', id).not('deleted_at', 'is', null)
-      .select('id').maybeSingle()
+      .select('id,dati').maybeSingle()
     if (error) throw error
     if (!data) return reply({ error: 'File non trovato nel cestino.' }, 404)
+    const metadata = data.dati && typeof data.dati === 'object' && !Array.isArray(data.dati) ? data.dati as Record<string, unknown> : {}
+    const boyId = typeof metadata.ragazzo_id === 'string' ? metadata.ragazzo_id : ''
+    const documentType = typeof metadata.tipo_documento === 'string' ? metadata.tipo_documento : ''
+    try {
+      if (year !== 'legacy' && boyId && ['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce', 'ricevuta_censimento'].includes(documentType)) {
+        await writeAnnualBoy(year, boyId, { [documentType]: true })
+      } else if (year !== 'legacy' && boyId) {
+        const { data: customRows, error: customError } = await db.from('documenti_annuali').select('id,dati').eq('anno_scout', year).eq('kind', 'custom')
+        if (customError) throw customError
+        const matches = (customRows || []).filter(row => {
+          const custom = row.dati && typeof row.dati === 'object' && !Array.isArray(row.dati) ? row.dati as Record<string, unknown> : {}
+          return custom.ragazzo_id === boyId && (custom.doc_id === documentType || custom.titolo === metadata.titolo_documento)
+        })
+        for (const row of matches) {
+          const custom = row.dati && typeof row.dati === 'object' && !Array.isArray(row.dati) ? row.dati as Record<string, unknown> : {}
+          const { error: saveError } = await db.from('documenti_annuali').upsert({ anno_scout: year, kind: 'custom', id: row.id, dati: { ...custom, consegnato: true }, updated_at: new Date().toISOString() }, { onConflict: 'anno_scout,kind,id' })
+          if (saveError) throw saveError
+        }
+      }
+    } catch (syncError) {
+      await db.from('documenti_annuali').update({ deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('anno_scout', year).eq('kind', 'file').eq('id', id)
+      throw syncError
+    }
     return reply({ ok: true, restored: id, year })
   } catch (error) { return failure(error) }
 }
