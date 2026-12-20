@@ -218,9 +218,9 @@ export type Database = {
         ]
       }
       documenti_annuali: {
-        Row: { anno_scout: string; kind: string; id: string; dati: Json; file_url: string | null; created_at: string; updated_at: string }
-        Insert: { anno_scout: string; kind: string; id: string; dati: Json; file_url?: string | null; created_at?: string; updated_at?: string }
-        Update: { anno_scout?: string; kind?: string; id?: string; dati?: Json; file_url?: string | null; created_at?: string; updated_at?: string }
+        Row: { anno_scout: string; kind: string; id: string; dati: Json; file_url: string | null; deleted_at: string | null; created_at: string; updated_at: string }
+        Insert: { anno_scout: string; kind: string; id: string; dati: Json; file_url?: string | null; deleted_at?: string | null; created_at?: string; updated_at?: string }
+        Update: { anno_scout?: string; kind?: string; id?: string; dati?: Json; file_url?: string | null; deleted_at?: string | null; created_at?: string; updated_at?: string }
         Relationships: []
       }
       roster_anni: {
