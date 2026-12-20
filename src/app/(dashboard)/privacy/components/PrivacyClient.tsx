@@ -393,6 +393,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       setScanResult(null)
       setScannedFileObj(null)
       setCensusReceiptAmount('')
+      setValiditaTipo('annual'); setValiditaDal(''); setValiditaAl('')
     } catch (err: any) {
       toast.error(err.message || 'Impossibile salvare il documento')
     }
@@ -433,6 +434,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       setIsAiUploadOpen(false)
       setScanResult(null)
       setScannedFileObj(null)
+      setValiditaTipo('annual'); setValiditaDal(''); setValiditaAl('')
     } catch (err: any) {
       toast.error(err.message || 'Impossibile creare il nuovo ragazzo')
     }
