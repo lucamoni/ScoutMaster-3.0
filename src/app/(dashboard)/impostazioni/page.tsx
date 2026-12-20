@@ -8,6 +8,7 @@ import SheetsSettings from './components/SheetsSettings'
 import DataResetSettings from './components/DataResetSettings'
 import AuditSettings from './components/AuditSettings'
 import CensimentoSettings from './components/CensimentoSettings'
+import DocumentTrashSettings from './components/DocumentTrashSettings'
 import { createClient } from '@/lib/supabase/server'
 import { getWorkingYear } from '@/lib/workingYear'
 import { workingYearSettings } from '@/lib/utils/workingYear'
@@ -41,6 +42,10 @@ export default async function ImpostazioniPage() {
       </div>
 
       <div className="space-y-2">
+        <details className="rounded-xl border bg-card">
+          <summary className="cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Cestino documenti</summary>
+          <div className="border-t p-3 md:p-4"><DocumentTrashSettings /></div>
+        </details>
         <details className="rounded-xl border bg-card">
           <summary className="cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
             Utenti e accessi
