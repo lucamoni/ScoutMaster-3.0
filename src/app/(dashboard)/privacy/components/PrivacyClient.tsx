@@ -251,6 +251,10 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       if (!statusValidityFrom || !statusValidityTo || Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) { toast.error('Controlla le date del periodo di validità'); return }
     }
     try {
+      if (!statusConsegna) {
+        const linked = archivedFiles.filter(file => file.ragazzo_id === ragazzo.id && file.tipo_documento === category.key)
+        if (!await moveArchivedFilesToTrash(linked, category.label)) return
+      }
       await saveCustomDocToDb({ ragazzo_id: ragazzo.id, doc_id: `category_${category.key}_${ragazzo.id}`, titolo: category.label, consegnato: statusConsegna, scadenza: needsExpiry && statusConsegna ? statusExpiry : null, ...(needsValidity ? { validita_tipo: statusConsegna ? statusValidityType : null, validita_dal: statusConsegna && statusValidityType === 'range' ? statusValidityFrom : null, validita_al: statusConsegna && statusValidityType === 'range' ? statusValidityTo : null } : {}) })
       setStatusEditor(null)
     } catch { toast.error(`Impossibile aggiornare ${category.label} per ${ragazzo.nome}`) }
@@ -353,6 +357,21 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Documento precedente non eliminato') }
   }
 
+  const moveArchivedFilesToTrash = async (files: ArchivedDocumentFile[], label: string) => {
+    if (!files.length) return true
+    if (!confirm(`Vuoi spostare nel cestino il file collegato a "${label}"? Potrai recuperarlo da Impostazioni > Cestino documenti.`)) return false
+    try {
+      for (const file of files) await deleteAnnualDocument(currentYear, 'file', file.id)
+      const ids = new Set(files.map(file => file.id))
+      setArchivedFiles(previous => previous.filter(file => !ids.has(file.id)))
+      toast.success('File spostato nel cestino. Potrai recuperarlo dalle Impostazioni.')
+      return true
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Impossibile spostare il file nel cestino')
+      return false
+    }
+  }
+
   const toggleStatus = async (
     id: string,
     field: PrivacyField,
@@ -360,7 +379,11 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   ) => {
     const newValue = !currentValue
     if (field === 'quota_censimento') { toast.info('Il pagamento del censimento si gestisce dalla sezione Censimento'); return }
-    if (field === 'ricevuta_censimento') { toast.info('La flag della ricevuta si aggiorna automaticamente quando carichi o elimini il documento'); return }
+    if (field === 'ricevuta_censimento') { toast.info('La ricevuta si aggiorna in base al file archiviato'); return }
+    if (!newValue) {
+      const linked = archivedFiles.filter(file => file.ragazzo_id === id && file.tipo_documento === field)
+      if (!await moveArchivedFilesToTrash(linked, getCategoryLabel(field))) return
+    }
     setRagazzi(prev => prev.map(r => r.id === id ? { ...r, [field]: newValue } : r))
     const { error } = await annualBoyUpdate(id, { [field]: newValue } as Database['public']['Tables']['ragazzi']['Update'], currentYear)
     if (error) {
@@ -628,7 +651,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     const status = savedStatus?.consegnato ?? files.length > 0
     const validityLabel = metadataSource?.validita_tipo === 'forever' ? 'Per sempre' : metadataSource?.validita_tipo === 'range' ? `Dal ${metadataSource.validita_dal || '?'} al ${metadataSource.validita_al || '?'}` : metadataSource?.validita_tipo === 'annual' ? 'Anno scout' : ''
     const metadataLabel = [metadataSource?.scadenza ? `Scad. ${new Date(`${metadataSource.scadenza}T00:00:00`).toLocaleDateString('it-IT')}` : '', validityLabel].filter(Boolean).join(' · ')
-    return <td key={category.key} className="p-0"><div className="flex items-stretch justify-center"><button type="button" onClick={() => openCategoryStatusEditor(r, category)} className={cn('flex-1 min-w-0 min-h-[44px] flex flex-col items-center justify-center border-r border-slate-100', status ? (files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700') : 'bg-rose-50/60 text-rose-400')} title={status ? 'Apri i dettagli e modifica la consegna' : 'Segna come consegnato, anche senza allegare un file'}>{status ? <><Check className="h-5 w-5"/><span className="text-[9px]">{files.length ? `${files.length} file` : 'No File'}</span>{metadataLabel && <span className="text-[9px] leading-tight text-center px-1">{metadataLabel}</span>}</> : <X className="h-4 w-4"/>}</button>{savedStatus && <button type="button" onClick={() => deleteCustomDoc(statusId)} className="px-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="Elimina la registrazione del documento (non elimina eventuali file caricati)"><Trash2 className="h-3.5 w-3.5"/></button>}</div></td>
+    return <td key={category.key} className="p-0"><button type="button" onClick={() => openCategoryStatusEditor(r, category)} className={cn('w-full min-w-0 min-h-[44px] flex flex-col items-center justify-center', status ? (files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700') : 'bg-rose-50/60 text-rose-400')} title={status ? 'Apri i dettagli e modifica la consegna' : 'Segna come consegnato, anche senza allegare un file'}>{status ? <><Check className="h-5 w-5"/><span className="text-[9px]">{files.length ? `${files.length} file` : 'No File'}</span>{metadataLabel && <span className="text-[9px] leading-tight text-center px-1">{metadataLabel}</span>}</> : <X className="h-4 w-4"/>}</button></td>
   }
 
   const renderEventReceiptCell = (r: Ragazzo, tipoEvento: 'CI' | 'CE') => {
@@ -825,15 +848,6 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                           >
                             {cd.consegnato ? <Check className="w-3 h-3" /> : <X className="w-3 h-3" />}
                             <span>{cd.titolo}</span>
-                            <button
-                              type="button"
-                              aria-label={`Elimina ${cd.titolo}`}
-                              title="Elimina documento"
-                              className="ml-1 inline-flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
-                              onClick={(e) => { e.preventDefault(); e.stopPropagation(); void deleteCustomDoc(cd.doc_id); }}
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
                           </Badge>
                         ))}
 
