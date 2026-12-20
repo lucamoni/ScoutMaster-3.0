@@ -48,7 +48,7 @@ type Ragazzo = Database['public']['Tables']['ragazzi']['Row']
 type RagazzoUpdate = Database['public']['Tables']['ragazzi']['Update']
 type PrivacyField = 'foglio_privacy_firmato' | 'partecipazione_ci' | 'scheda_medica_ci' | 'partecipazione_ce' | 'scheda_medica_ce' | 'quota_censimento' | 'ricevuta_censimento'
 
-type DocumentCategory = { key: string; label: string; system: boolean; active: boolean }
+type DocumentCategory = { key: string; label: string; system: boolean; active: boolean; deleted?: boolean }
 
 interface CustomDocPerRagazzo {
   ragazzo_id: string
@@ -67,6 +67,9 @@ interface ArchivedDocumentFile {
   file_url: string
   mime_type: string
   created_at: string
+  validita_tipo?: 'annual' | 'range' | 'forever'
+  validita_dal?: string | null
+  validita_al?: string | null
   importo_pagato?: number | null
   metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta' | null
   evento_id?: string | null
@@ -80,6 +83,9 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(false)
   const [newCategoryLabel, setNewCategoryLabel] = useState('')
   const [categoriesLoading, setCategoriesLoading] = useState(false)
+  const [validitaTipo, setValiditaTipo] = useState<'annual' | 'range' | 'forever'>('annual')
+  const [validitaDal, setValiditaDal] = useState('')
+  const [validitaAl, setValiditaAl] = useState('')
 
   // Documenti personalizzati per singolo ragazzo
   const [customDocs, setCustomDocs] = useState<CustomDocPerRagazzo[]>([])
@@ -157,7 +163,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     if (categories.some(category => category.label.toLowerCase() === label.toLowerCase())) { toast.error('Questa categoria esiste già'); return }
     const key = 'custom_' + base
     if (categories.some(category => category.key === key)) { toast.error('Esiste già una categoria con questo nome'); return }
-    await persistCategories([...categories, { key, label, system: false, active: true }])
+    await persistCategories([...categories.filter(item => !item.deleted), { key, label, system: false, active: true, deleted: false }])
     setNewCategoryLabel('')
   }
   const toggleDocumentCategory = (key: string) => {
@@ -165,11 +171,30 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     if (!category) return
     void persistCategories(categories.map(item => item.key === key ? { ...item, active: !item.active } : item))
   }
+  const renameDocumentCategory = (key: string) => {
+    const category = categories.find(item => item.key === key)
+    if (!category) return
+    const label = window.prompt('Nuovo nome della categoria', category.label)?.trim()
+    if (!label || label === category.label) return
+    if (categories.some(item => item.key !== key && !item.deleted && item.label.toLowerCase() === label.toLowerCase())) { toast.error('Esiste già una categoria con questo nome'); return }
+    void persistCategories(categories.map(item => item.key === key ? { ...item, label } : item))
+  }
   const removeDocumentCategory = (key: string) => {
     const category = categories.find(item => item.key === key)
-    if (!category || category.system) return
-    if (!confirm('Rimuovere questa categoria? I file già archiviati resteranno disponibili nell’Archivio Digitale.')) return
-    void persistCategories(categories.filter(item => item.key !== key))
+    if (!category) return
+    if (!confirm(`Eliminare la categoria “${category.label}”? I file già archiviati non verranno cancellati.`)) return
+    const next = category.system ? categories.map(item => item.key === key ? { ...item, deleted: true, active: false } : item) : categories.filter(item => item.key !== key)
+    void persistCategories(next)
+  }
+  const restoreDocumentCategory = (key: string) => void persistCategories(categories.map(item => item.key === key ? { ...item, deleted: false, active: true } : item))
+  const moveDocumentCategory = (key: string, direction: -1 | 1) => {
+    const visible = categories.filter(item => !item.deleted)
+    const index = visible.findIndex(item => item.key === key)
+    const target = index + direction
+    if (index < 0 || target < 0 || target >= visible.length) return
+    const reordered = [...visible]
+    ;[reordered[index], reordered[target]] = [reordered[target], reordered[index]]
+    void persistCategories([...reordered, ...categories.filter(item => item.deleted)])
   }
 
   const saveCustomDocToDb = async (item: CustomDocPerRagazzo) => {
@@ -305,7 +330,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     }
   }
 
-  const autoArchiveScannedFile = async (ragazzoId: string, ragazzoNome: string, tipoDocLabel: string, extra: { importo_pagato?: number; metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta' } = {}) => {
+  const autoArchiveScannedFile = async (ragazzoId: string, ragazzoNome: string, tipoDocLabel: string, extra: { importo_pagato?: number; metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta'; validita_tipo?: 'annual' | 'range' | 'forever'; validita_dal?: string | null; validita_al?: string | null } = {}) => {
     if (!scannedFileObj) return
     if (!scannedFileObj.size || scannedFileObj.size > 3 * 1024 * 1024) throw new Error('Il documento deve avere una dimensione massima di 3 MB')
     const base64Url = await new Promise<string>((resolve, reject) => {
@@ -352,7 +377,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     }
 
     try {
-      await autoArchiveScannedFile(scout.id, `${scout.nome} ${scout.cognome}`, getCategoryLabel(selectedCategory), selectedCategory === 'ricevuta_censimento' ? { importo_pagato: censusAmount, metodo_pagamento: censusReceiptMethod } : {})
+      await autoArchiveScannedFile(scout.id, `${scout.nome} ${scout.cognome}`, getCategoryLabel(selectedCategory), { ...(selectedCategory === 'ricevuta_censimento' ? { importo_pagato: censusAmount, metodo_pagamento: censusReceiptMethod } : {}), validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null })
       if (Object.keys(updatePayload).length > 0) {
         const { error } = await annualBoyUpdate(scout.id, updatePayload, currentYear, selectedCategory === 'ricevuta_censimento' ? { method: censusReceiptMethod } : undefined)
         if (error) throw error
@@ -435,7 +460,8 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     }
   }
 
-  const isCategoryActive = (key: string) => categories.find(category => category.key === key)?.active ?? true
+  const isCategoryActive = (key: string) => { const category = categories.find(item => item.key === key); return category ? category.active && !category.deleted : true }
+  const visibleCategories = categories.filter(category => category.active && !category.deleted)
 
   const hasArchivedFile = (ragazzoId: string, fieldType: PrivacyField) => {
     return archivedFiles.some(af => af.ragazzo_id === ragazzoId && (af.tipo_documento === fieldType || af.tipo_documento.includes(fieldType)))
@@ -490,9 +516,18 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     )
   }
 
-  const renderCustomCategoryCell = (r: Ragazzo, category: DocumentCategory) => {
+  const renderCategoryCell = (r: Ragazzo, category: DocumentCategory) => {
+    if (category.key === 'ricevuta_pagamento_ci') return <td key={category.key} className="p-0">{renderEventReceiptCell(r, 'CI')}</td>
+    if (category.key === 'ricevuta_pagamento_ce') return <td key={category.key} className="p-0">{renderEventReceiptCell(r, 'CE')}</td>
+    const systemFields: PrivacyField[] = ['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce', 'ricevuta_censimento']
+    if (systemFields.includes(category.key as PrivacyField)) return <td key={category.key} className="p-0">{renderCell(r, category.key as PrivacyField)}</td>
     const files = archivedFiles.filter(file => file.ragazzo_id === r.id && file.tipo_documento === category.key)
-    return <td className="p-0"><button type="button" onClick={() => { setTargetScoutForAi(r); setSelectedCategory(category.key); setIsAiUploadOpen(true) }} className={cn('w-full min-h-[44px] flex flex-col items-center justify-center border-r border-slate-100', files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50/60 text-rose-400')} title={files.length ? 'Documento presente: apri per caricarne un altro' : 'Carica documento'}>{files.length ? <><Check className="h-5 w-5"/><span className="text-[9px]">{files.length} file</span></> : <Plus className="h-4 w-4"/>}</button></td>
+    const statusId = `category_${category.key}_${r.id}`
+    const status = customDocs.find(doc => doc.doc_id === statusId)?.consegnato ?? false
+    return <td key={category.key} className="p-0"><button type="button" onClick={async () => {
+      try { await saveCustomDocToDb({ ragazzo_id: r.id, doc_id: statusId, titolo: category.label, consegnato: !status }) }
+      catch { toast.error(`Impossibile aggiornare ${category.label} per ${r.nome}`) }
+    }} className={cn('w-full min-h-[44px] flex flex-col items-center justify-center border-r border-slate-100', status ? (files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700') : 'bg-rose-50/60 text-rose-400')} title={status ? 'Segnato consegnato; clicca per modificare' : 'Segna come consegnato, anche senza allegare un file'}>{status ? <><Check className="h-5 w-5"/><span className="text-[9px]">{files.length ? `${files.length} file` : 'No file'}</span></> : <X className="h-4 w-4"/>}</button></td>
   }
 
   const renderEventReceiptCell = (r: Ragazzo, tipoEvento: 'CI' | 'CE') => {
@@ -641,15 +676,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
             <thead className="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200/80">
               <tr>
                 <th className="sticky left-0 z-20 w-36 min-w-36 max-w-36 bg-slate-50 px-3 py-3 border-r border-slate-200/80 shadow-[2px_0_4px_-2px_rgba(15,23,42,0.15)] md:w-48 md:min-w-48 md:max-w-48">Esploratore / Guida</th>
-                {isCategoryActive('foglio_privacy_firmato') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Privacy</th>}
-                {isCategoryActive('partecipazione_ci') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Part. CI</th>}
-                {isCategoryActive('scheda_medica_ci') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Medica CI</th>}
-                {isCategoryActive('partecipazione_ce') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Part. CE</th>}
-                {isCategoryActive('scheda_medica_ce') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Medica CE</th>}
-                                {isCategoryActive('ricevuta_censimento') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta Cens.</th>}
-                {isCategoryActive('ricevuta_pagamento_ci') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta CI</th>}
-                {isCategoryActive('ricevuta_pagamento_ce') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta CE</th>}
-                {categories.filter(category => !category.system && category.active).map(category => <th key={category.key} className="px-3 py-3 text-center border-r border-slate-200/80 min-w-28">{category.label}</th>)}
+                {visibleCategories.map(category => <th key={category.key} className="px-3 py-3 text-center border-r border-slate-200/80 min-w-24">{category.label}</th>)}
                 <th className="px-3 py-3 border-r border-slate-200/80">Documenti Specifici / Caricamento AI Singolo</th>
                 <th className="px-3 py-3 text-center w-16">WA</th>
               </tr>
@@ -666,15 +693,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                       <div className="break-words font-semibold text-slate-900">{r.nome} {r.cognome}</div>
                       <div className="text-xs text-slate-500 font-normal">{r.pattuglia || 'Nessuna Pattuglia'}</div>
                     </td>
-                    {isCategoryActive('foglio_privacy_firmato') && <td className="p-0">{renderCell(r, 'foglio_privacy_firmato')}</td>}
-                    {isCategoryActive('partecipazione_ci') && <td className="p-0">{renderCell(r, 'partecipazione_ci')}</td>}
-                    {isCategoryActive('scheda_medica_ci') && <td className="p-0">{renderCell(r, 'scheda_medica_ci')}</td>}
-                    {isCategoryActive('partecipazione_ce') && <td className="p-0">{renderCell(r, 'partecipazione_ce')}</td>}
-                    {isCategoryActive('scheda_medica_ce') && <td className="p-0">{renderCell(r, 'scheda_medica_ce')}</td>}
-                    {isCategoryActive('ricevuta_censimento') && <td className="p-0">{renderCell(r, 'ricevuta_censimento')}</td>}
-                    {isCategoryActive('ricevuta_pagamento_ci') && <td className="p-0">{renderEventReceiptCell(r, 'CI')}</td>}
-                    {isCategoryActive('ricevuta_pagamento_ce') && <td className="p-0">{renderEventReceiptCell(r, 'CE')}</td>}
-                    {categories.filter(category => !category.system && category.active).map(category => renderCustomCategoryCell(r, category))}
+                    {visibleCategories.map(category => renderCategoryCell(r, category))}
 
                     {/* Colonna Documenti Personalizzati & Azioni Caricamento AI per Persona */}
                     <td className="min-w-64 px-3 py-2 border-r border-slate-100">
@@ -756,15 +775,19 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       </div>
 
       <Dialog open={isCategoriesOpen} onOpenChange={setIsCategoriesOpen}>
-        <DialogContent className="sm:max-w-[560px] max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Gestione categorie documentali</DialogTitle><DialogDescription>Le categorie già collegate alle funzioni del reparto sono protette. Puoi aggiungere categorie personalizzate, disattivarle o rimuoverle.</DialogDescription></DialogHeader>
+        <DialogContent className="sm:max-w-[680px] max-h-[85vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Gestione categorie documentali</DialogTitle><DialogDescription>Modifica nomi, attiva o elimina categorie e cambia l’ordine con le frecce. I file già archiviati non vengono cancellati.</DialogDescription></DialogHeader>
           <div className="flex gap-2"><Input value={newCategoryLabel} onChange={event => setNewCategoryLabel(event.target.value)} placeholder="Es. Certificato piscina" maxLength={80}/><Button onClick={addDocumentCategory} disabled={categoriesLoading || !newCategoryLabel.trim()}><Plus className="w-4 h-4 mr-1"/>Aggiungi</Button></div>
-          <div className="space-y-2">{categories.map(category => <div key={category.key} className="flex items-center justify-between gap-3 rounded-lg border p-3"><div className="min-w-0"><div className="font-medium text-sm">{category.label}</div><div className="text-xs text-slate-500">{category.system ? 'Categoria di sistema · non eliminabile' : 'Categoria personalizzata'} · {category.active ? 'Attiva' : 'Disattivata'}</div></div><div className="flex items-center gap-2 shrink-0"><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => toggleDocumentCategory(category.key)}>{category.active ? 'Disattiva' : 'Attiva'}</Button>{!category.system && <Button size="icon" variant="ghost" className="text-rose-600" disabled={categoriesLoading} onClick={() => removeDocumentCategory(category.key)}><Trash2 className="w-4 h-4"/></Button>}</div></div>)}</div>
+          <div className="space-y-2">{categories.map((category, index) => <div key={category.key} className={cn("flex items-center justify-between gap-3 rounded-lg border p-3", category.deleted && "opacity-60 bg-slate-50")}>
+            <div className="min-w-0 flex-1"><div className="font-medium text-sm">{category.label}</div><div className="text-xs text-slate-500">{category.system ? 'Categoria standard' : 'Categoria personalizzata'} · {category.deleted ? 'Eliminata' : category.active ? 'Attiva' : 'Disattivata'}</div></div>
+            <div className="flex items-center gap-1 shrink-0">
+              {!category.deleted && <><Button size="icon" variant="outline" title="Sposta su" disabled={categoriesLoading || index === 0} onClick={() => moveDocumentCategory(category.key, -1)}>↑</Button><Button size="icon" variant="outline" title="Sposta giù" disabled={categoriesLoading || index === categories.filter(item => !item.deleted).length - 1} onClick={() => moveDocumentCategory(category.key, 1)}>↓</Button><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => renameDocumentCategory(category.key)}>Rinomina</Button><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => toggleDocumentCategory(category.key)}>{category.active ? 'Disattiva' : 'Attiva'}</Button><Button size="icon" variant="ghost" className="text-rose-600" disabled={categoriesLoading} title="Elimina categoria" onClick={() => removeDocumentCategory(category.key)}><Trash2 className="w-4 h-4"/></Button></>}
+              {category.deleted && <Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => restoreDocumentCategory(category.key)}>Ripristina</Button>}
+            </div></div>)}</div>
           <DialogFooter><Button variant="outline" onClick={() => setIsCategoriesOpen(false)}>Chiudi</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* MODALE CARICAMENTO ED ANALISI AI CON TENDINA CATEGORIA E SPECCHIETTO ANAGRAFICA */}
       <Dialog open={isAiUploadOpen} onOpenChange={setIsAiUploadOpen}>
         <DialogContent className="sm:max-w-[620px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -805,6 +828,16 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
             {/* DOPO L'ANALISI: SELEZIONE CATEGORIA + SPECCHIETTO ANAGRAFICA */}
             {scanResult && scanResult.extracted && (
               <div className="space-y-4 pt-2">
+                {/* VALIDITÀ DEL DOCUMENTO */}
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+                  <Label className="font-semibold text-xs">Validità del documento</Label>
+                  <Select value={validitaTipo} onValueChange={value => setValiditaTipo((value || 'annual') as 'annual' | 'range' | 'forever')}>
+                    <SelectTrigger className="h-9 bg-white"><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="annual">Valido per l’anno scout</SelectItem><SelectItem value="range">Valido dal… al…</SelectItem><SelectItem value="forever">Valido per sempre</SelectItem></SelectContent>
+                  </Select>
+                  {validitaTipo === 'range' && <div className="grid grid-cols-2 gap-2"><div className="space-y-1"><Label>Dal</Label><Input type="date" value={validitaDal} onChange={event => setValiditaDal(event.target.value)} /></div><div className="space-y-1"><Label>Al</Label><Input type="date" value={validitaAl} onChange={event => setValiditaAl(event.target.value)} /></div></div>}
+                </div>
+
                 {/* TENDINA SELEZIONE CATEGORIA DOCUMENTO */}
                 <div className="space-y-1.5 bg-purple-50 p-3.5 rounded-xl border border-purple-200">
                   <Label className="font-bold text-purple-950 flex items-center gap-1.5 text-xs">
