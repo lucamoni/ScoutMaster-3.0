@@ -417,7 +417,6 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
         genitore_1_telefono: ext.genitore_1_telefono || null,
         genitore_2_nome: ext.genitore_2_nome || null,
         genitore_2_telefono: ext.genitore_2_telefono || null,
-        [selectedCategory]: false
       }
 
       const { data, error } = await annualBoyCreate(newRagazzoPayload, currentYear)
