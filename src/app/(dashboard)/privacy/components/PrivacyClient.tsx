@@ -496,9 +496,9 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       const { data, error } = await annualBoyCreate(newRagazzoPayload, currentYear)
       if (error) throw error
 
-      await autoArchiveScannedFile(data.id, `${data.nome} ${data.cognome}`, getCategoryLabel(selectedCategory), { ...(categoryUsesValidity ? { validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null } : {}), ...(categoryUsesExpiry ? { scadenza: tesseraScadenza } : {}) })
+      await autoArchiveScannedFile(data.id, `${data.nome} ${data.cognome}`, getCategoryLabel(selectedCategory), { ...(categoryUsesValidity ? { validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null } : {}), ...(categoryExpiryRequired ? { scadenza: tesseraScadenza } : {}) })
       const isSystemField = ['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce'].includes(selectedCategory)
-      if (!isSystemField && categories.some(category => category.key === selectedCategory && !category.deleted)) await saveCustomDocToDb({ ragazzo_id: data.id, doc_id: `category_${selectedCategory}_${data.id}`, titolo: getCategoryLabel(selectedCategory), consegnato: true, ...(categoryUsesExpiry ? { scadenza: tesseraScadenza } : {}), ...(categoryUsesValidity ? { validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null } : {}) })
+      if (!isSystemField && categories.some(category => category.key === selectedCategory && !category.deleted)) await saveCustomDocToDb({ ragazzo_id: data.id, doc_id: `category_${selectedCategory}_${data.id}`, titolo: getCategoryLabel(selectedCategory), consegnato: true, ...(categoryExpiryRequired ? { scadenza: tesseraScadenza } : {}), ...(categoryUsesValidity ? { validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null } : {}) })
       const { data: updated, error: updateError } = isSystemField ? await annualBoyUpdate(data.id, { [selectedCategory]: true }, currentYear) : { data, error: null }
       if (updateError) throw updateError
 
