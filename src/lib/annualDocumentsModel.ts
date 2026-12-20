@@ -4,7 +4,7 @@ export type AnnualDocumentKind = 'custom' | 'file'
 export type AnnualDocumentRecord = { anno_scout: string; kind: AnnualDocumentKind; id: string; dati: unknown }
 export type CustomAnnualDocument = { ragazzo_id: string; doc_id: string; titolo: string; consegnato: boolean; anno_scout?: string | null }
 export type DocumentValidity = 'annual' | 'range' | 'forever'
-export type ArchivedAnnualDocument = { id: string; ragazzo_id: string; ragazzo_nome: string; titolo_documento: string; tipo_documento: string; file_name: string; file_url: string; mime_type: string; created_at: string; anno_scout?: string | null; validita_tipo?: DocumentValidity; validita_dal?: string | null; validita_al?: string | null; evento_id?: string | null; tipo_evento?: 'CI' | 'CE' | null; importo_pagato?: number | null; metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta' | null }
+export type ArchivedAnnualDocument = { id: string; ragazzo_id: string; ragazzo_nome: string; titolo_documento: string; tipo_documento: string; file_name: string; file_url: string; mime_type: string; created_at: string; anno_scout?: string | null; validita_tipo?: DocumentValidity; validita_dal?: string | null; validita_al?: string | null; evento_id?: string | null; tipo_evento?: 'CI' | 'CE' | null; importo_pagato?: number | null; metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta' | null; scadenza?: string | null }
 export type AnnualDocuments = { customDocs: CustomAnnualDocument[]; archivedFiles: ArchivedAnnualDocument[]; legacyCustomDocs: CustomAnnualDocument[]; legacyFiles: ArchivedAnnualDocument[]; legacyUnrecognized: number }
 export class AnnualDocumentInputError extends Error {}
 const uuid = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i
@@ -89,7 +89,12 @@ export function parseAnnualDocument(input: unknown) {
   if (validitaTipo !== 'range' && (validitaDal || validitaAl)) throw new AnnualDocumentInputError('Le date sono ammesse solo per la validità dal/al')
   const importo = item.importo_pagato == null ? null : Number(item.importo_pagato)
   if (importo !== null && (!Number.isFinite(importo) || importo < 0 || importo > 100000)) throw new AnnualDocumentInputError('Importo ricevuta non valido')
+  const titoloDocumento = text(item.titolo_documento, 'Titolo')
+  const isTesseraSanitaria = /tessera[ _-]*sanitaria/i.test(`${tipoDocumento} ${titoloDocumento}`)
+  const scadenza = item.scadenza == null || item.scadenza === '' ? null : text(item.scadenza, 'Scadenza tessera sanitaria', 10)
+  if (scadenza !== null && !validDate(scadenza)) throw new AnnualDocumentInputError('Inserisci una data di scadenza valida')
+  if (isTesseraSanitaria && !scadenza) throw new AnnualDocumentInputError('Inserisci la scadenza della tessera sanitaria')
   const metodo = item.metodo_pagamento == null ? null : item.metodo_pagamento
   if (metodo !== null && metodo !== 'Contanti' && metodo !== 'Bonifico' && metodo !== 'Carta') throw new AnnualDocumentInputError('Metodo di pagamento non valido')
-  return { year, kind, id, boyId: item.ragazzo_id, fileUrl: item.file_url, data: { id, ragazzo_id: item.ragazzo_id, ragazzo_nome: text(item.ragazzo_nome, 'Nome ragazzo'), titolo_documento: text(item.titolo_documento, 'Titolo'), tipo_documento: tipoDocumento, file_name: text(item.file_name, 'Nome file'), mime_type: match[1], created_at: createdAt, anno_scout: year, validita_tipo: validitaTipo, validita_dal: validitaDal, validita_al: validitaAl, ...(eventoId ? { evento_id: eventoId } : {}), ...(tipoEvento ? { tipo_evento: tipoEvento } : {}), ...(importo !== null ? { importo_pagato: importo } : {}), ...(metodo ? { metodo_pagamento: metodo } : {}) } }
+  return { year, kind, id, boyId: item.ragazzo_id, fileUrl: item.file_url, data: { id, ragazzo_id: item.ragazzo_id, ragazzo_nome: text(item.ragazzo_nome, 'Nome ragazzo'), titolo_documento: titoloDocumento, tipo_documento: tipoDocumento, file_name: text(item.file_name, 'Nome file'), mime_type: match[1], created_at: createdAt, anno_scout: year, validita_tipo: validitaTipo, validita_dal: validitaDal, validita_al: validitaAl, ...(eventoId ? { evento_id: eventoId } : {}), ...(tipoEvento ? { tipo_evento: tipoEvento } : {}), ...(importo !== null ? { importo_pagato: importo } : {}), ...(metodo ? { metodo_pagamento: metodo } : {}), ...(scadenza ? { scadenza } : {}) } }
 }
