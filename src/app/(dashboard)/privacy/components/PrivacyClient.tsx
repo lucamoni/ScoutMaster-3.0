@@ -323,7 +323,13 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
         if (!await moveArchivedFilesToTrash(linked, item.titolo)) return
       }
       await saveCustomDocToDb({ ...item, consegnato: !item.consegnato })
-    } catch { toast.error('Stato del documento non salvato') }
+    } catch {
+      if (item.consegnato) {
+        const linked = archivedFiles.filter(file => file.ragazzo_id === item.ragazzo_id && (file.tipo_documento === item.doc_id || file.titolo_documento === item.titolo))
+        if (linked.length) await restoreArchivedFilesFromTrash(linked)
+      }
+      toast.error('Stato del documento non salvato')
+    }
   }
 
   const handleDeleteArchivedFile = async (fileId: string) => {
