@@ -35,7 +35,7 @@ function fakeQuery() {
     in: (name: string, values: unknown[]) => { filters.set(name, values); return query },
     order: () => query,
     range: async () => ({ data: matching().map(row => columns.includes('file_url') ? row : { anno_scout: row.anno_scout, kind: row.kind, id: row.id, dati: row.dati, ...(columns.includes('deleted_at') ? { deleted_at: row.deleted_at } : {}) }), error: null }),
-    maybeSingle: async () => ({ data: matching()[0] || null, error: null }),
+    maybeSingle: async () => { const resultRows = result().data; return { data: resultRows[0] || null, error: null } },
     upsert: async (row: RecordRow) => { records.set(key(row), row); return { error: null } },
     delete: () => { action = 'delete'; return query },
     update: (values: Partial<RecordRow>) => { action = 'update'; updateValues = values; return query },
