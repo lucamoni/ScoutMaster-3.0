@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     if (request.headers.get('sec-fetch-site') === 'cross-site' || (request.headers.get('origin') && request.headers.get('origin') !== new URL(request.url).origin)) return reply({ error: 'Richiesta non consentita' }, 403)
     const body = await request.json()
     if (!Array.isArray(body?.categories) || body.categories.length > 100) return reply({ error: 'Elenco categorie non valido' }, 400)
-    const categories = normalize(body.categories)
+    const categories = normalize({ version: 2, categories: body.categories })
     const { data: existing, error: readError } = await createAdminClient().from('impostazioni').select('chiave').eq('chiave', KEY).maybeSingle()
     if (readError) throw readError
     const db = createAdminClient()
