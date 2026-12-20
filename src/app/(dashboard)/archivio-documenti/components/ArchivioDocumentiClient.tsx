@@ -48,6 +48,9 @@ interface ArchivedDocumentFile {
   file_url: string
   mime_type: string
   created_at: string
+  validita_tipo?: 'annual' | 'range' | 'forever'
+  validita_dal?: string | null
+  validita_al?: string | null
   evento_id?: string | null
   tipo_evento?: 'CI' | 'CE' | null
   importo_pagato?: number | null
@@ -75,6 +78,9 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
   const [uploadEventoId, setUploadEventoId] = useState('')
   const [uploadImporto, setUploadImporto] = useState('')
   const [uploadMetodo, setUploadMetodo] = useState<'Contanti' | 'Bonifico' | 'Carta'>('Bonifico')
+  const [validitaTipo, setValiditaTipo] = useState<'annual' | 'range' | 'forever'>('annual')
+  const [validitaDal, setValiditaDal] = useState('')
+  const [validitaAl, setValiditaAl] = useState('')
   const isCensusReceipt = uploadTipoDoc === 'ricevuta_censimento'
   const isEventReceipt = uploadTipoDoc === 'ricevuta_pagamento_ci' || uploadTipoDoc === 'ricevuta_pagamento_ce'
   const selectedEvent = initialEventi.find(event => event.id === uploadEventoId)
@@ -141,6 +147,9 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
           titolo_documento: finalTitle, tipo_documento: uploadTipoDoc,
           file_name: file.name, file_url: base64Url, mime_type: file.type,
           created_at: new Date().toISOString(),
+          validita_tipo: validitaTipo,
+          validita_dal: validitaTipo === 'range' ? validitaDal : null,
+          validita_al: validitaTipo === 'range' ? validitaAl : null,
           ...(isEventReceipt && selectedEvent ? { evento_id: selectedEvent.id, tipo_evento: eventTypeForReceipt!, importo_pagato: amount, metodo_pagamento: uploadMetodo } : {}),
           ...(isCensusReceipt ? { importo_pagato: amount, metodo_pagamento: uploadMetodo } : {})
       }
@@ -424,6 +433,15 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
               </Select>
             </div>
 
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+              <Label className="font-semibold">Validità del documento</Label>
+              <Select value={validitaTipo} onValueChange={value => setValiditaTipo((value || 'annual') as 'annual' | 'range' | 'forever')}>
+                <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="annual">Valido per l’anno scout</SelectItem><SelectItem value="range">Valido dal… al…</SelectItem><SelectItem value="forever">Valido per sempre</SelectItem></SelectContent>
+              </Select>
+              {validitaTipo === 'range' && <div className="grid grid-cols-2 gap-2"><div className="space-y-1"><Label>Dal</Label><Input type="date" value={validitaDal} onChange={event => setValiditaDal(event.target.value)} /></div><div className="space-y-1"><Label>Al</Label><Input type="date" value={validitaAl} onChange={event => setValiditaAl(event.target.value)} /></div></div>}
+            </div>
+
             {(isCensusReceipt || isEventReceipt) && <div className="grid grid-cols-2 gap-3">
               {isEventReceipt && <div className="col-span-2 space-y-1"><Label>Evento</Label><Select value={uploadEventoId} onValueChange={value => setUploadEventoId(value || '')}><SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Seleziona il campo" /></SelectTrigger><SelectContent>{initialEventi.filter(event => event.tipo_evento?.toUpperCase() === eventTypeForReceipt).map(event => <SelectItem key={event.id} value={event.id}>{event.nome_evento}</SelectItem>)}</SelectContent></Select></div>}
               <div className="space-y-1"><Label>Quota pagata (€)</Label><Input type="number" min="0" step="0.01" value={uploadImporto} onChange={event => setUploadImporto(event.target.value)} className="h-9" placeholder="Importo effettivo" /></div>
@@ -463,7 +481,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
               <div className="space-y-1">
                 <Label>Titolo Assegnato al Documento</Label>
                 <Input 
-                  value={uploadTipoDoc}
+                  value={uploadTitolo}
                   onChange={e => setUploadTitolo(e.target.value)}
                   placeholder="Nome Titolo"
                   className="h-9"
