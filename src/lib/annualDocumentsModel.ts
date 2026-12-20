@@ -89,8 +89,8 @@ export function parseAnnualDocument(input: unknown) {
   const tipoEvento = item.tipo_evento == null ? null : item.tipo_evento
   if (tipoEvento !== null && tipoEvento !== 'CI' && tipoEvento !== 'CE') throw new AnnualDocumentInputError('Tipo campo non valido')
   if ((tipoDocumento === 'ricevuta_pagamento_ci' || tipoDocumento === 'ricevuta_pagamento_ce') && (!eventoId || tipoEvento !== (tipoDocumento.endsWith('_ci') ? 'CI' : 'CE'))) throw new AnnualDocumentInputError('Seleziona l’evento corretto per la ricevuta del campo')
-  const validitaTipo = item.validita_tipo == null ? 'annual' : item.validita_tipo
-  if (validitaTipo !== 'annual' && validitaTipo !== 'range' && validitaTipo !== 'forever') throw new AnnualDocumentInputError('Validità documento non valida')
+  const validitaTipo = item.validita_tipo === null ? null : item.validita_tipo == null ? 'annual' : item.validita_tipo
+  if (validitaTipo !== null && validitaTipo !== 'annual' && validitaTipo !== 'range' && validitaTipo !== 'forever') throw new AnnualDocumentInputError('Validità documento non valida')
   const validitaDal = item.validita_dal == null || item.validita_dal === '' ? null : text(item.validita_dal, 'Data inizio validità', 10)
   const validitaAl = item.validita_al == null || item.validita_al === '' ? null : text(item.validita_al, 'Data fine validità', 10)
   const isoDate = /^\d{4}-\d{2}-\d{2}$/
