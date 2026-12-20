@@ -184,6 +184,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
       setUploadTitolo('')
       setUploadImporto('')
       setUploadEventoId('')
+      setValiditaTipo('annual'); setValiditaDal(''); setValiditaAl('')
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Impossibile salvare il documento')
     } finally {
