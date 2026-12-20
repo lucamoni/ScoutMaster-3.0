@@ -155,9 +155,9 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
           titolo_documento: finalTitle, tipo_documento: uploadTipoDoc,
           file_name: file.name, file_url: base64Url, mime_type: file.type,
           created_at: new Date().toISOString(),
-          validita_tipo: validitaTipo,
-          validita_dal: validitaTipo === 'range' ? validitaDal : null,
-          validita_al: validitaTipo === 'range' ? validitaAl : null,
+          validita_tipo: isTesseraSanitaria ? null : validitaTipo,
+          validita_dal: !isTesseraSanitaria && validitaTipo === 'range' ? validitaDal : null,
+          validita_al: !isTesseraSanitaria && validitaTipo === 'range' ? validitaAl : null,
           ...(requiresHealthCardExpiry ? { scadenza: tesseraScadenza } : {}),
           ...(isEventReceipt && selectedEvent ? { evento_id: selectedEvent.id, tipo_evento: eventTypeForReceipt!, importo_pagato: amount, metodo_pagamento: uploadMetodo } : {}),
           ...(isCensusReceipt ? { importo_pagato: amount, metodo_pagamento: uploadMetodo } : {})
@@ -444,14 +444,14 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
               </Select>
             </div>
 
-            <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
-              <Label className="font-semibold">Validità del documento</Label>
+            {!isTesseraSanitaria && <div className="space-y-2 rounded-xl border border-indigo-200 bg-indigo-50/50 p-3">
+              <Label className="font-semibold text-indigo-950">Periodo di validità</Label>
               <Select value={validitaTipo} onValueChange={value => setValiditaTipo((value || 'annual') as 'annual' | 'range' | 'forever')}>
-                <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="annual">Valido per l’anno scout</SelectItem><SelectItem value="range">Valido dal… al…</SelectItem><SelectItem value="forever">Valido per sempre</SelectItem></SelectContent>
+                <SelectTrigger className="h-9 bg-white text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="annual">Per l’anno scout</SelectItem><SelectItem value="range">Da una data a un’altra</SelectItem><SelectItem value="forever">Senza scadenza (per sempre)</SelectItem></SelectContent>
               </Select>
-              {validitaTipo === 'range' && <div className="grid grid-cols-2 gap-2"><div className="space-y-1"><Label>Dal</Label><Input type="date" value={validitaDal} onChange={event => setValiditaDal(event.target.value)} /></div><div className="space-y-1"><Label>Al</Label><Input type="date" value={validitaAl} onChange={event => setValiditaAl(event.target.value)} /></div></div>}
-            </div>
+              {validitaTipo === 'range' && <div className="grid grid-cols-2 gap-2"><div className="space-y-1"><Label>Valido dal</Label><Input type="date" value={validitaDal} onChange={event => setValiditaDal(event.target.value)} /></div><div className="space-y-1"><Label>Valido fino al</Label><Input type="date" value={validitaAl} onChange={event => setValiditaAl(event.target.value)} /></div></div>}
+            </div>}
             {isTesseraSanitaria && <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3"><Label className="font-semibold text-amber-950">Scadenza tessera sanitaria</Label><Input type="date" value={tesseraScadenza} onChange={event => setTesseraScadenza(event.target.value)} className="h-9 bg-white" required /><p className="text-[11px] text-amber-800">La scadenza verrà evidenziata nell’archivio quando la tessera sarà scaduta.</p></div>}
 
             {(isCensusReceipt || isEventReceipt) && <div className="grid grid-cols-2 gap-3">
