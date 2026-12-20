@@ -87,6 +87,17 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const [categories, setCategories] = useState<DocumentCategory[]>([])
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(false)
   const [newCategoryLabel, setNewCategoryLabel] = useState('')
+  const [newCategoryExpiry, setNewCategoryExpiry] = useState(false)
+  const [newCategoryValidity, setNewCategoryValidity] = useState(false)
+  const [categorySettingsTarget, setCategorySettingsTarget] = useState<DocumentCategory | null>(null)
+  const [categoryExpiryEnabled, setCategoryExpiryEnabled] = useState(false)
+  const [categoryValidityEnabled, setCategoryValidityEnabled] = useState(false)
+  const [statusEditor, setStatusEditor] = useState<{ ragazzo: Ragazzo; category: DocumentCategory } | null>(null)
+  const [statusConsegna, setStatusConsegna] = useState(true)
+  const [statusExpiry, setStatusExpiry] = useState('')
+  const [statusValidityType, setStatusValidityType] = useState<'annual' | 'range' | 'forever'>('annual')
+  const [statusValidityFrom, setStatusValidityFrom] = useState('')
+  const [statusValidityTo, setStatusValidityTo] = useState('')
   const [categoriesLoading, setCategoriesLoading] = useState(false)
   const [validitaTipo, setValiditaTipo] = useState<'annual' | 'range' | 'forever'>('annual')
   const [validitaDal, setValiditaDal] = useState('')
@@ -117,7 +128,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const selectedCategoryConfig = categories.find(category => category.key === selectedCategory)
   const isTesseraSanitaria = /tessera[ _-]*sanitaria/i.test(`${selectedCategory} ${selectedCategoryConfig?.label || ''}`)
   const categoryUsesExpiry = selectedCategoryConfig?.gestisciScadenza === true || isTesseraSanitaria
-  const categoryUsesValidity = selectedCategoryConfig?.gestisciValidita === true
+  const categoryUsesValidity = selectedCategoryConfig?.gestisciValidita === true && !isTesseraSanitaria
   const [shouldUpdateAnagrafica, setShouldUpdateAnagrafica] = useState<boolean>(true)
   const [scannedFileObj, setScannedFileObj] = useState<File | null>(null)
   const [censusReceiptAmount, setCensusReceiptAmount] = useState('')
@@ -173,10 +184,11 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     if (categories.some(category => category.label.toLowerCase() === label.toLowerCase())) { toast.error('Questa categoria esiste già'); return }
     const key = 'custom_' + base
     if (categories.some(category => category.key === key)) { toast.error('Esiste già una categoria con questo nome'); return }
-    const gestisciScadenza = window.confirm(`La categoria “${label}” deve prevedere una SCADENZA?\\nOK = sì · Annulla = no`)
-    const gestisciValidita = window.confirm(`La categoria “${label}” deve prevedere un PERIODO DI VALIDITÀ (annuale, dal/al o per sempre)?\\nOK = sì · Annulla = no`)
+    const isHealthCard = /tessera[ _-]*sanitaria/i.test(label)
+    const gestisciScadenza = isHealthCard || newCategoryExpiry
+    const gestisciValidita = !isHealthCard && newCategoryValidity
     await persistCategories([...categories.filter(item => !item.deleted), { key, label, system: false, active: true, deleted: false, gestisciScadenza, gestisciValidita }])
-    setNewCategoryLabel('')
+    setNewCategoryLabel(''); setNewCategoryExpiry(false); setNewCategoryValidity(false)
   }
   const toggleDocumentCategory = (key: string) => {
     const category = categories.find(item => item.key === key)
@@ -201,9 +213,45 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const configureDocumentCategory = (key: string) => {
     const category = categories.find(item => item.key === key)
     if (!category) return
-    const gestisciScadenza = window.confirm(`Categoria “${category.label}”: gestire la SCADENZA?\\nAttuale: ${category.gestisciScadenza ? 'Sì' : 'No'}\\nOK = sì · Annulla = no`)
-    const gestisciValidita = window.confirm(`Categoria “${category.label}”: gestire il PERIODO DI VALIDITÀ?\\nAttuale: ${category.gestisciValidita ? 'Sì' : 'No'}\\nOK = sì · Annulla = no`)
-    void persistCategories(categories.map(item => item.key === key ? { ...item, gestisciScadenza, gestisciValidita } : item))
+    const isHealthCard = /tessera[ _-]*sanitaria/i.test(`${category.key} ${category.label}`)
+    setCategorySettingsTarget(category)
+    setCategoryExpiryEnabled(isHealthCard || category.gestisciScadenza === true)
+    setCategoryValidityEnabled(!isHealthCard && category.gestisciValidita === true)
+  }
+  const saveCategorySettings = async () => {
+    if (!categorySettingsTarget) return
+    const isHealthCard = /tessera[ _-]*sanitaria/i.test(`${categorySettingsTarget.key} ${categorySettingsTarget.label}`)
+    await persistCategories(categories.map(item => item.key === categorySettingsTarget.key ? { ...item, gestisciScadenza: isHealthCard || categoryExpiryEnabled, gestisciValidita: !isHealthCard && categoryValidityEnabled } : item))
+    setCategorySettingsTarget(null)
+  }
+  const openCategoryStatusEditor = (ragazzo: Ragazzo, category: DocumentCategory) => {
+    const statusId = `category_${category.key}_${ragazzo.id}`
+    const saved = customDocs.find(doc => doc.doc_id === statusId)
+    const file = archivedFiles.find(item => item.ragazzo_id === ragazzo.id && item.tipo_documento === category.key)
+    setStatusEditor({ ragazzo, category }); setStatusConsegna(true)
+    setStatusExpiry(saved?.scadenza || file?.scadenza || '')
+    setStatusValidityType(saved?.validita_tipo || file?.validita_tipo || 'annual')
+    setStatusValidityFrom(saved?.validita_dal || file?.validita_dal || '')
+    setStatusValidityTo(saved?.validita_al || file?.validita_al || '')
+  }
+  const saveCategoryStatus = async () => {
+    if (!statusEditor) return
+    const { ragazzo, category } = statusEditor
+    const isHealthCard = /tessera[ _-]*sanitaria/i.test(`${category.key} ${category.label}`)
+    const needsExpiry = isHealthCard || category.gestisciScadenza === true
+    const needsValidity = !isHealthCard && category.gestisciValidita === true
+    if (statusConsegna && needsExpiry) {
+      const parsed = new Date(`${statusExpiry}T00:00:00`)
+      if (!statusExpiry || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== statusExpiry) { toast.error('Inserisci una data di scadenza valida'); return }
+    }
+    if (statusConsegna && needsValidity && statusValidityType === 'range') {
+      const from = new Date(`${statusValidityFrom}T00:00:00`), to = new Date(`${statusValidityTo}T00:00:00`)
+      if (!statusValidityFrom || !statusValidityTo || Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) { toast.error('Controlla le date del periodo di validità'); return }
+    }
+    try {
+      await saveCustomDocToDb({ ragazzo_id: ragazzo.id, doc_id: `category_${category.key}_${ragazzo.id}`, titolo: category.label, consegnato: statusConsegna, ...(needsExpiry ? { scadenza: statusConsegna ? statusExpiry : null } : {}), ...(needsValidity ? { validita_tipo: statusConsegna ? statusValidityType : null, validita_dal: statusConsegna && statusValidityType === 'range' ? statusValidityFrom : null, validita_al: statusConsegna && statusValidityType === 'range' ? statusValidityTo : null } : {}) })
+      setStatusEditor(null)
+    } catch { toast.error(`Impossibile aggiornare ${category.label} per ${ragazzo.nome}`) }
   }
   const restoreDocumentCategory = (key: string) => void persistCategories(categories.map(item => item.key === key ? { ...item, deleted: false, active: true } : item))
   const moveDocumentCategory = (key: string, direction: -1 | 1) => {
@@ -559,37 +607,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     const status = savedStatus?.consegnato ?? files.length > 0
     const validityLabel = metadataSource?.validita_tipo === 'forever' ? 'Per sempre' : metadataSource?.validita_tipo === 'range' ? `Dal ${metadataSource.validita_dal || '?'} al ${metadataSource.validita_al || '?'}` : metadataSource?.validita_tipo === 'annual' ? 'Anno scout' : ''
     const metadataLabel = [metadataSource?.scadenza ? `Scad. ${new Date(`${metadataSource.scadenza}T00:00:00`).toLocaleDateString('it-IT')}` : '', validityLabel].filter(Boolean).join(' · ')
-    return <td key={category.key} className="p-0"><button type="button" onClick={async () => {
-      try {
-        const consegnato = !status
-        let scadenza = savedStatus?.scadenza || null
-        let validita_tipo = savedStatus?.validita_tipo || undefined
-        let validita_dal = savedStatus?.validita_dal || null
-        let validita_al = savedStatus?.validita_al || null
-        if (consegnato && category.gestisciScadenza) {
-          const entered = window.prompt(`Scadenza per ${category.label} (AAAA-MM-GG)`, scadenza || '')
-          if (entered === null) return
-          scadenza = entered.trim() || null
-          if (!scadenza) { toast.error('Inserisci la scadenza richiesta per questa categoria'); return }
-          const parsedExpiry = new Date(`${scadenza}T00:00:00`)
-          if (Number.isNaN(parsedExpiry.getTime()) || parsedExpiry.toISOString().slice(0, 10) !== scadenza) { toast.error('Inserisci una data di scadenza valida'); return }
-        }
-        if (consegnato && category.gestisciValidita) {
-          const choice = window.prompt(`Validità per ${category.label}: annual = anno scout, range = dal/al, forever = per sempre`, validita_tipo || 'annual')
-          if (choice === null) return
-          if (!['annual', 'range', 'forever'].includes(choice)) { toast.error('Scegli annual, range oppure forever'); return }
-          validita_tipo = choice as 'annual' | 'range' | 'forever'
-          validita_dal = null; validita_al = null
-          if (validita_tipo === 'range') {
-            validita_dal = window.prompt('Valido dal (AAAA-MM-GG)', validita_dal || '')
-            if (validita_dal === null) return
-            validita_al = window.prompt('Valido al (AAAA-MM-GG)', validita_al || '')
-            if (validita_al === null) return
-          }
-        }
-        await saveCustomDocToDb({ ragazzo_id: r.id, doc_id: statusId, titolo: category.label, consegnato, ...(category.gestisciScadenza ? { scadenza } : {}), ...(category.gestisciValidita ? { validita_tipo, validita_dal, validita_al } : {}) })
-      } catch { toast.error(`Impossibile aggiornare ${category.label} per ${r.nome}`) }
-    }} className={cn('w-full min-h-[44px] flex flex-col items-center justify-center border-r border-slate-100', status ? (files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700') : 'bg-rose-50/60 text-rose-400')} title={status ? 'Segnato consegnato; clicca per modificare' : 'Segna come consegnato, anche senza allegare un file'}>{status ? <><Check className="h-5 w-5"/><span className="text-[9px]">{files.length ? `${files.length} file` : 'No file'}</span>{metadataLabel && <span className="text-[9px] leading-tight text-center px-1">{metadataLabel}</span>}</> : <X className="h-4 w-4"/>}</button></td>
+    return <td key={category.key} className="p-0"><button type="button" onClick={() => openCategoryStatusEditor(r, category)} className={cn('w-full min-h-[44px] flex flex-col items-center justify-center border-r border-slate-100', status ? (files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700') : 'bg-rose-50/60 text-rose-400')} title={status ? 'Apri i dettagli e modifica la consegna' : 'Segna come consegnato, anche senza allegare un file'}>{status ? <><Check className="h-5 w-5"/><span className="text-[9px]">{files.length ? `${files.length} file` : 'OK'}</span>{metadataLabel && <span className="text-[9px] leading-tight text-center px-1">{metadataLabel}</span>}</> : <X className="h-4 w-4"/>}</button></td>
   }
 
   const renderEventReceiptCell = (r: Ragazzo, tipoEvento: 'CI' | 'CE') => {
@@ -839,14 +857,49 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       <Dialog open={isCategoriesOpen} onOpenChange={setIsCategoriesOpen}>
         <DialogContent className="sm:max-w-[680px] max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Gestione categorie documentali</DialogTitle><DialogDescription>Modifica nomi, attiva o elimina categorie e cambia l’ordine con le frecce. I file già archiviati non vengono cancellati.</DialogDescription></DialogHeader>
-          <div className="flex gap-2"><Input value={newCategoryLabel} onChange={event => setNewCategoryLabel(event.target.value)} placeholder="Es. Certificato piscina" maxLength={80}/><Button onClick={addDocumentCategory} disabled={categoriesLoading || !newCategoryLabel.trim()}><Plus className="w-4 h-4 mr-1"/>Aggiungi</Button></div>
-          <div className="space-y-2">{categories.map((category, index) => <div key={category.key} className={cn("flex items-center justify-between gap-3 rounded-lg border p-3", category.deleted && "opacity-60 bg-slate-50")}>
-            <div className="min-w-0 flex-1"><div className="font-medium text-sm">{category.label}</div><div className="text-xs text-slate-500">{category.system ? 'Categoria standard' : 'Categoria personalizzata'} · {category.deleted ? 'Eliminata' : category.active ? 'Attiva' : 'Disattivata'}</div></div>
-            <div className="flex items-center gap-1 shrink-0">
-              {!category.deleted && <><Button size="icon" variant="outline" title="Sposta su" disabled={categoriesLoading || index === 0} onClick={() => moveDocumentCategory(category.key, -1)}>↑</Button><Button size="icon" variant="outline" title="Sposta giù" disabled={categoriesLoading || index === categories.filter(item => !item.deleted).length - 1} onClick={() => moveDocumentCategory(category.key, 1)}>↓</Button><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => renameDocumentCategory(category.key)}>Rinomina</Button><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => configureDocumentCategory(category.key)}>Scadenze</Button><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => toggleDocumentCategory(category.key)}>{category.active ? 'Disattiva' : 'Attiva'}</Button><Button size="icon" variant="ghost" className="text-rose-600" disabled={categoriesLoading} title="Elimina categoria" onClick={() => removeDocumentCategory(category.key)}><Trash2 className="w-4 h-4"/></Button></>}
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-800"><Plus className="h-4 w-4 text-indigo-600"/> Crea una nuova categoria</div>
+            <div className="flex flex-col sm:flex-row gap-2"><Input value={newCategoryLabel} onChange={event => setNewCategoryLabel(event.target.value)} placeholder="Nome documento (es. Certificato piscina)" maxLength={80} className="bg-white"/><Button onClick={addDocumentCategory} disabled={categoriesLoading || !newCategoryLabel.trim()}><Plus className="w-4 h-4 mr-1"/>Aggiungi</Button></div>
+            {/tessera[ _-]*sanitaria/i.test(newCategoryLabel) ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"><strong>Tessera sanitaria:</strong> verrà richiesta soltanto la data di scadenza.</div> : <div className="grid gap-2 sm:grid-cols-2">
+              <label className="flex items-start gap-3 rounded-xl border bg-white p-3 cursor-pointer"><input type="checkbox" className="mt-1 h-4 w-4 accent-indigo-600" checked={newCategoryValidity} onChange={event => setNewCategoryValidity(event.target.checked)}/><span><span className="block text-sm font-medium text-slate-800">Periodo di validità</span><span className="block text-xs text-slate-500">Anno scout, intervallo di date o per sempre.</span></span></label>
+              <label className="flex items-start gap-3 rounded-xl border bg-white p-3 cursor-pointer"><input type="checkbox" className="mt-1 h-4 w-4 accent-indigo-600" checked={newCategoryExpiry} onChange={event => setNewCategoryExpiry(event.target.checked)}/><span><span className="block text-sm font-medium text-slate-800">Data di scadenza</span><span className="block text-xs text-slate-500">Una data precisa entro cui aggiornare il documento.</span></span></label>
+            </div>}
+            <p className="text-[11px] text-slate-500">Puoi attivare solo ciò che serve: le stesse richieste verranno applicate a tutti i ragazzi per questa categoria.</p>
+          </div>
+          <div className="space-y-2">{categories.map((category, index) => <div key={category.key} className={cn("flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-3", category.deleted && "opacity-60 bg-slate-50")}>
+            <div className="min-w-0 flex-1"><div className="font-medium text-sm">{category.label}</div><div className="text-xs text-slate-500">{category.system ? 'Categoria standard' : 'Categoria personalizzata'} · {category.deleted ? 'Eliminata' : category.active ? 'Attiva' : 'Disattivata'}</div>{!category.deleted && <div className="mt-1 flex flex-wrap gap-1.5">{category.gestisciScadenza || /tessera[ _-]*sanitaria/i.test(`${category.key} ${category.label}`) ? <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-800">Scadenza</Badge> : null}{category.gestisciValidita && !/tessera[ _-]*sanitaria/i.test(`${category.key} ${category.label}`) ? <Badge variant="outline" className="border-indigo-200 bg-indigo-50 text-indigo-800">Validità</Badge> : null}{!category.gestisciScadenza && !category.gestisciValidita && !/tessera[ _-]*sanitaria/i.test(`${category.key} ${category.label}`) ? <Badge variant="outline">Solo spunta OK</Badge> : null}</div>}</div>
+            <div className="flex flex-wrap items-center gap-1 shrink-0">
+              {!category.deleted && <><Button size="icon" variant="outline" title="Sposta su" disabled={categoriesLoading || index === 0} onClick={() => moveDocumentCategory(category.key, -1)}>↑</Button><Button size="icon" variant="outline" title="Sposta giù" disabled={categoriesLoading || index === categories.filter(item => !item.deleted).length - 1} onClick={() => moveDocumentCategory(category.key, 1)}>↓</Button><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => renameDocumentCategory(category.key)}>Rinomina</Button><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => configureDocumentCategory(category.key)}>Regole</Button><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => toggleDocumentCategory(category.key)}>{category.active ? 'Disattiva' : 'Attiva'}</Button><Button size="icon" variant="ghost" className="text-rose-600" disabled={categoriesLoading} title="Elimina categoria" onClick={() => removeDocumentCategory(category.key)}><Trash2 className="w-4 h-4"/></Button></>}
               {category.deleted && <Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => restoreDocumentCategory(category.key)}>Ripristina</Button>}
             </div></div>)}</div>
           <DialogFooter><Button variant="outline" onClick={() => setIsCategoriesOpen(false)}>Chiudi</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!categorySettingsTarget} onOpenChange={open => { if (!open) setCategorySettingsTarget(null) }}>
+        <DialogContent className="sm:max-w-[480px]">
+          <DialogHeader><DialogTitle>Regole per {categorySettingsTarget?.label}</DialogTitle><DialogDescription>Decidi quali informazioni chiedere ogni volta che segni questo documento come consegnato, anche senza allegare un file.</DialogDescription></DialogHeader>
+          {/tessera[ _-]*sanitaria/i.test(`${categorySettingsTarget?.key || ''} ${categorySettingsTarget?.label || ''}`) ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-4"><div className="font-semibold text-amber-950">Tessera sanitaria</div><p className="mt-1 text-sm text-amber-900">Per questo documento viene richiesta soltanto la data di scadenza. Non è prevista una validità annuale.</p></div> : <div className="space-y-3">
+            <label className="flex items-start gap-3 rounded-xl border p-4 cursor-pointer"><input type="checkbox" className="mt-1 h-4 w-4 accent-indigo-600" checked={categoryValidityEnabled} onChange={event => setCategoryValidityEnabled(event.target.checked)}/><span><span className="block font-medium text-sm">Richiedi il periodo di validità</span><span className="block text-xs text-slate-500 mt-1">Potrai scegliere anno scout, date dal/al oppure per sempre.</span></span></label>
+            <label className="flex items-start gap-3 rounded-xl border p-4 cursor-pointer"><input type="checkbox" className="mt-1 h-4 w-4 accent-indigo-600" checked={categoryExpiryEnabled} onChange={event => setCategoryExpiryEnabled(event.target.checked)}/><span><span className="block font-medium text-sm">Richiedi una data di scadenza</span><span className="block text-xs text-slate-500 mt-1">Verrà mostrata nella casella del ragazzo per ricordare quando rinnovare il documento.</span></span></label>
+          </div>}
+          <DialogFooter><Button variant="outline" onClick={() => setCategorySettingsTarget(null)}>Annulla</Button><Button onClick={saveCategorySettings} disabled={categoriesLoading}>{categoriesLoading ? 'Salvataggio…' : 'Salva regole'}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!statusEditor} onOpenChange={open => { if (!open) setStatusEditor(null) }}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><FileCheck className="h-5 w-5 text-indigo-600"/> {statusEditor?.category.label}</DialogTitle><DialogDescription>Per {statusEditor?.ragazzo.nome} {statusEditor?.ragazzo.cognome}. Puoi registrare il documento anche senza caricare un file.</DialogDescription></DialogHeader>
+          <div className="space-y-4">
+            <div className="rounded-xl border bg-slate-50 p-3 flex items-center justify-between gap-3"><div><div className="text-sm font-medium text-slate-800">Documento consegnato</div><div className="text-xs text-slate-500">La spunta verrà aggiornata nella tabella.</div></div><Button size="sm" variant={statusConsegna ? "default" : "outline"} onClick={() => setStatusConsegna(!statusConsegna)}>{statusConsegna ? '✓ Sì, consegnato' : 'No, non consegnato'}</Button></div>
+            {statusConsegna && statusEditor && (statusEditor.category.gestisciScadenza || /tessera[ _-]*sanitaria/i.test(`${statusEditor.category.key} ${statusEditor.category.label}`)) && <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4"><div className="font-medium text-sm text-amber-950">Data di scadenza</div><p className="text-xs text-amber-800">Inserisci la data riportata sul documento.</p><Input type="date" value={statusExpiry} onChange={event => setStatusExpiry(event.target.value)} className="bg-white"/></div>}
+            {statusConsegna && statusEditor && statusEditor.category.gestisciValidita && !/tessera[ _-]*sanitaria/i.test(`${statusEditor.category.key} ${statusEditor.category.label}`) && <div className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/60 p-4"><div><div className="font-medium text-sm text-indigo-950">Periodo di validità</div><p className="text-xs text-indigo-800 mt-1">Scegli come deve essere considerato valido questo documento.</p></div>
+              <Select value={statusValidityType} onValueChange={value => setStatusValidityType((value || 'annual') as 'annual' | 'range' | 'forever')}><SelectTrigger className="bg-white"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="annual">Per l’anno scout</SelectItem><SelectItem value="range">Da una data a un’altra</SelectItem><SelectItem value="forever">Senza scadenza (per sempre)</SelectItem></SelectContent></Select>
+              {statusValidityType === 'range' && <div className="grid grid-cols-2 gap-3"><div className="space-y-1"><Label>Valido dal</Label><Input type="date" value={statusValidityFrom} onChange={event => setStatusValidityFrom(event.target.value)} className="bg-white"/></div><div className="space-y-1"><Label>Valido fino al</Label><Input type="date" value={statusValidityTo} onChange={event => setStatusValidityTo(event.target.value)} className="bg-white"/></div></div>}
+            </div>}
+            <p className="text-xs text-slate-500">Non è necessario allegare un file: la spunta e le date vengono salvate nella scheda del ragazzo.</p>
+          </div>
+          <DialogFooter className="flex-col-reverse sm:flex-row"><Button variant="outline" onClick={() => setStatusEditor(null)}>Annulla</Button><Button onClick={saveCategoryStatus}>Salva</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
