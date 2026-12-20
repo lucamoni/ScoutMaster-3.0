@@ -1,10 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { Json } from '@/types/database.types'
 
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), role: vi.fn(), admin: vi.fn(), boy: vi.fn() }))
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), role: vi.fn(), admin: vi.fn(), boy: vi.fn(), writeBoy: vi.fn() }))
 vi.mock('@/lib/security/auth', async original => ({ ...await original<typeof import('@/lib/security/auth')>(), requireAuthenticatedUser: mocks.auth, requireRole: mocks.role }))
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: mocks.admin }))
-vi.mock('@/lib/annualRoster/server', () => ({ getAnnualBoy: mocks.boy }))
+vi.mock('@/lib/annualRoster/server', () => ({ getAnnualBoy: mocks.boy, writeAnnualBoy: mocks.writeBoy }))
 import { AuthorizationError } from '@/lib/security/auth'
 import { GET, POST, DELETE, PATCH } from './route'
 
@@ -48,6 +48,7 @@ beforeEach(() => {
   mocks.auth.mockResolvedValue({ id: 'staff', app_metadata: { role: 'aiuto_capo_unita' } })
   mocks.role.mockResolvedValue({ user: { id: 'admin' }, role: 'admin' })
   mocks.boy.mockResolvedValue({ id: boyId })
+  mocks.writeBoy.mockResolvedValue({ id: boyId })
   mocks.admin.mockImplementation(() => ({ from: (table: string) => { tables.push(table); return fakeQuery() } }))
 })
 it.each([GET, POST, DELETE, PATCH])('richiede staff autenticato prima di leggere o modificare documenti', async route => {
@@ -95,11 +96,12 @@ it('blocca origine esterna e ragazzo estraneo all’anno senza salvare documenti
 })
 
 it('sposta un file nel cestino senza cancellarlo e consente di ripristinarlo', async () => {
-  records.set('2026-2027|file|saved-file', { anno_scout: '2026-2027', kind: 'file', id: 'saved-file', dati: { ...item, file_name: 'privacy.pdf' }, file_url: 'data:application/pdf;base64,JVBERi0=' })
+  records.set('2026-2027|file|saved-file', { anno_scout: '2026-2027', kind: 'file', id: 'saved-file', dati: { ...item, tipo_documento: 'foglio_privacy_firmato', file_name: 'privacy.pdf' }, file_url: 'data:application/pdf;base64,JVBERi0=' })
   expect((await DELETE(request({ year: '2026-2027', kind: 'file', id: 'saved-file' }, 'DELETE'))).status).toBe(200)
   expect(records.get('2026-2027|file|saved-file')?.deleted_at).toBeTruthy()
   expect((await PATCH(request({ action: 'restore', year: '2026-2027', id: 'saved-file' }, 'PATCH'))).status).toBe(200)
   expect(records.get('2026-2027|file|saved-file')?.deleted_at).toBeNull()
+  expect(mocks.writeBoy).toHaveBeenCalledWith('2026-2027', boyId, { foglio_privacy_firmato: true })
 })
 
 it('svuota definitivamente soltanto il cestino dopo verifica del ruolo admin', async () => {
