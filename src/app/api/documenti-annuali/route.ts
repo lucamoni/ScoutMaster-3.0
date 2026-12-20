@@ -123,7 +123,6 @@ export async function PATCH(request: Request) {
     sameOrigin(request)
     const body = await input(request)
     if (body?.action !== 'restore') throw new AnnualDocumentInputError('Operazione cestino non valida')
-    await requireRole(['admin'])
     const year = documentYear(body?.year, true)
     const id = documentId(body?.id)
     const db = createAdminClient()
