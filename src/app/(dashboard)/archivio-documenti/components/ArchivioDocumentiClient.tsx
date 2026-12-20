@@ -62,6 +62,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
   const [ragazzi, setRagazzi] = useState<Ragazzo[]>(initialRagazzi)
   const [archivedFiles, setArchivedFiles] = useState<ArchivedDocumentFile[]>([])
   const [legacyFiles, setLegacyFiles] = useState<ArchivedDocumentFile[]>([])
+  const [legacyCustomDocs, setLegacyCustomDocs] = useState<Awaited<ReturnType<typeof loadAnnualDocuments>>['legacyCustomDocs']>([])
   const [documentsError, setDocumentsError] = useState<string | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedPattuglia, setSelectedPattuglia] = useState<string>('TUTTE')
@@ -92,10 +93,10 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
   useEffect(() => { setRagazzi(initialRagazzi) }, [initialRagazzi])
   useEffect(() => {
     let active = true
-    setArchivedFiles([]); setLegacyFiles([]); setDocumentsError(null); setPreviewFile(null)
+    setArchivedFiles([]); setLegacyFiles([]); setLegacyCustomDocs([]); setDocumentsError(null); setPreviewFile(null)
     setIsUploadOpen(false); setTargetScoutForUpload(null); setSelectedFileObj(null)
     loadAnnualDocuments(currentYear).then(data => {
-      if (active) { setArchivedFiles(data.archivedFiles); setLegacyFiles(data.legacyFiles) }
+      if (active) { setArchivedFiles(data.archivedFiles); setLegacyFiles(data.legacyFiles); setLegacyCustomDocs(data.legacyCustomDocs) }
     }).catch(() => { if (active) setDocumentsError('Impossibile caricare i documenti. Ricarica la pagina prima di modificarli.') })
     return () => { active = false }
   }, [currentYear])
@@ -200,19 +201,37 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
   }
 
   const handleDeleteFile = async (fileId: string) => {
-    if (!confirm('Eliminare questo documento dall’archivio dell’anno selezionato?')) return
+    if (!confirm('Eliminare definitivamente questo file dall’archivio? La consegna cartacea resterà invariata.')) return
     try {
       const archived = archivedFiles.find(file => file.id === fileId)
       await deleteAnnualDocument(currentYear, 'file', fileId)
       setArchivedFiles(previous => previous.filter(file => file.id !== fileId))
       if (archived?.tipo_documento === 'ricevuta_censimento') {
         const { error } = await annualBoyUpdate(archived.ragazzo_id, { ricevuta_censimento: false }, currentYear)
-        if (error) toast.warning('Documento eliminato, ma la flag censimento non è stata aggiornata')
+        if (error) toast.warning('File eliminato, ma la flag censimento non è stata aggiornata')
         else setRagazzi(previous => previous.map(person => person.id === archived.ragazzo_id ? { ...person, ricevuta_censimento: false } : person))
       }
-      toast.success('Documento rimosso dall’archivio')
+      toast.success('Documento eliminato dall’archivio')
       if (previewFile?.id === fileId) setPreviewFile(null)
-    } catch { toast.error('Documento non eliminato') }
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Documento non eliminato. Riprova.') }
+  }
+
+  const handleDeleteLegacyFile = async (fileId: string) => {
+    if (!confirm('Eliminare definitivamente questo documento precedente senza anno?')) return
+    try {
+      await deleteAnnualDocument('legacy', 'file', fileId)
+      setLegacyFiles(previous => previous.filter(file => file.id !== fileId))
+      toast.success('Documento precedente eliminato')
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Documento precedente non eliminato') }
+  }
+
+  const handleDeleteLegacyCustomDoc = async (docId: string) => {
+    if (!confirm('Eliminare definitivamente questa registrazione precedente senza anno?')) return
+    try {
+      await deleteAnnualDocument('legacy', 'custom', docId)
+      setLegacyCustomDocs(previous => previous.filter(doc => doc.doc_id !== docId))
+      toast.success('Registrazione precedente eliminata')
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Registrazione precedente non eliminata') }
   }
 
   const pattuglie = Array.from(new Set(ragazzi.map(r => r.pattuglia).filter(Boolean))) as string[]
@@ -228,7 +247,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
   return (
     <div className="p-4 md:space-y-5 max-w-7xl mx-auto">
       {documentsError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm">{documentsError}</p>}
-      <LegacyDocuments files={legacyFiles} year={currentYear} />
+      <LegacyDocuments files={legacyFiles} customDocs={legacyCustomDocs} year={currentYear} onDeleteFile={handleDeleteLegacyFile} onDeleteCustomDoc={handleDeleteLegacyCustomDoc} />
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
