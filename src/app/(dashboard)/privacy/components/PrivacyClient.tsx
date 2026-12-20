@@ -633,8 +633,11 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
 
   const renderEventReceiptCell = (r: Ragazzo, tipoEvento: 'CI' | 'CE') => {
     const files = archivedFiles.filter(file => file.ragazzo_id === r.id && file.tipo_evento === tipoEvento && file.tipo_documento === `ricevuta_pagamento_${tipoEvento.toLowerCase()}`)
-    return <div className={cn('min-h-[44px] flex flex-col items-center justify-center text-xs font-semibold', files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50/60 text-rose-400')} title={files.length ? `${files.length} ricevuta/e del campo archiviate` : 'Ricevuta del campo non caricata'}>
-      {files.length ? <><Check className="h-5 w-5" /><span className="text-[9px]">{files.length} file</span></> : <X className="h-5 w-5 opacity-60" />}
+    const statusId = `category_ricevuta_pagamento_${tipoEvento.toLowerCase()}_${r.id}`
+    const savedStatus = customDocs.find(doc => doc.doc_id === statusId)
+    const delivered = savedStatus?.consegnato ?? files.length > 0
+    return <div className={cn('min-h-[44px] flex flex-col items-center justify-center text-xs font-semibold', delivered ? (files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700') : 'bg-rose-50/60 text-rose-400')} title={delivered ? (files.length ? `${files.length} ricevuta/e del campo archiviate` : 'Pagamento registrato, ricevuta da caricare (No File)') : 'Nessun pagamento/ricevuta registrato'}>
+      {delivered ? <><Check className="h-5 w-5" /><span className="text-[9px]">{files.length ? `${files.length} file` : 'No File'}</span></> : <X className="h-5 w-5 opacity-60" />}
     </div>
   }
 
