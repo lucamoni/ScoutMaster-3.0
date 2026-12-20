@@ -23,10 +23,10 @@ function normalize(value: unknown) {
   const byKey = new Map(saved.filter((item: any) => item && typeof item.key === 'string').map((item: any) => [item.key, item]))
   const system = defaults.map(item => {
     const stored: any = byKey.get(item.key)
-    return { ...item, label: typeof stored?.label === 'string' && stored.label.trim() ? stored.label.trim().slice(0, 80) : item.label, active: stored?.active !== false, deleted: stored?.deleted === true }
+    return { ...item, label: typeof stored?.label === 'string' && stored.label.trim() ? stored.label.trim().slice(0, 80) : item.label, active: stored?.active !== false, deleted: stored?.deleted === true, gestisciScadenza: stored?.gestisciScadenza === true, gestisciValidita: stored?.gestisciValidita === true }
   })
   const custom = saved.filter((item: any) => item && typeof item.key === 'string' && typeof item.label === 'string' && !defaults.some(d => d.key === item.key) && /^[a-z0-9_]{3,60}$/.test(item.key) && item.label.trim().length > 0 && item.label.length <= 80)
-    .map((item: any) => ({ key: item.key, label: item.label.trim(), system: false, active: item.active !== false, deleted: item.deleted === true }))
+    .map((item: any) => ({ key: item.key, label: item.label.trim(), system: false, active: item.active !== false, deleted: item.deleted === true, gestisciScadenza: item.gestisciScadenza === true, gestisciValidita: item.gestisciValidita === true }))
   const all = [...system, ...custom]
   const order = new Map(saved.map((item: any, index: number) => [item?.key, index]))
   return all.sort((a, b) => (order.get(a.key) ?? (defaults.findIndex(d => d.key === a.key) + saved.length)) - (order.get(b.key) ?? (defaults.findIndex(d => d.key === b.key) + saved.length)))
