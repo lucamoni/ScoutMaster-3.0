@@ -72,6 +72,7 @@ interface ArchivedDocumentFile {
   validita_al?: string | null
   importo_pagato?: number | null
   metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta' | null
+  scadenza?: string | null
   evento_id?: string | null
   tipo_evento?: 'CI' | 'CE' | null
 }
@@ -86,6 +87,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const [validitaTipo, setValiditaTipo] = useState<'annual' | 'range' | 'forever'>('annual')
   const [validitaDal, setValiditaDal] = useState('')
   const [validitaAl, setValiditaAl] = useState('')
+  const [tesseraScadenza, setTesseraScadenza] = useState('')
 
   // Documenti personalizzati per singolo ragazzo
   const [customDocs, setCustomDocs] = useState<CustomDocPerRagazzo[]>([])
@@ -108,6 +110,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const [isScanning, setIsScanning] = useState(false)
   const [scanResult, setScanResult] = useState<any>(null)
   const [selectedCategory, setSelectedCategory] = useState<string>('foglio_privacy_firmato')
+  const isTesseraSanitaria = /tessera[ _-]*sanitaria/i.test(`${selectedCategory} ${getCategoryLabel(selectedCategory)}`)
   const [shouldUpdateAnagrafica, setShouldUpdateAnagrafica] = useState<boolean>(true)
   const [scannedFileObj, setScannedFileObj] = useState<File | null>(null)
   const [censusReceiptAmount, setCensusReceiptAmount] = useState('')
@@ -330,7 +333,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     }
   }
 
-  const autoArchiveScannedFile = async (ragazzoId: string, ragazzoNome: string, tipoDocLabel: string, extra: { importo_pagato?: number; metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta'; validita_tipo?: 'annual' | 'range' | 'forever'; validita_dal?: string | null; validita_al?: string | null } = {}) => {
+  const autoArchiveScannedFile = async (ragazzoId: string, ragazzoNome: string, tipoDocLabel: string, extra: { importo_pagato?: number; metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta'; validita_tipo?: 'annual' | 'range' | 'forever'; validita_dal?: string | null; validita_al?: string | null; scadenza?: string | null } = {}) => {
     if (!scannedFileObj) return
     if (!scannedFileObj.size || scannedFileObj.size > 3 * 1024 * 1024) throw new Error('Il documento deve avere una dimensione massima di 3 MB')
     const base64Url = await new Promise<string>((resolve, reject) => {
@@ -355,6 +358,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
 
     const updatePayload: RagazzoUpdate = {}
     const censusAmount = Number(censusReceiptAmount)
+    if (isTesseraSanitaria && !tesseraScadenza) { toast.error('Inserisci la data di scadenza della tessera sanitaria'); return }
     if (selectedCategory === 'ricevuta_censimento' && (!censusReceiptAmount.trim() || !Number.isFinite(censusAmount) || censusAmount < 0)) { toast.error('Inserisci l’importo effettivamente pagato per il censimento'); return }
     if (selectedCategory === 'ricevuta_censimento') { updatePayload.quota_censimento = true; updatePayload.importo_censimento = censusAmount; updatePayload.ricevuta_censimento = true }
 
@@ -377,7 +381,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     }
 
     try {
-      await autoArchiveScannedFile(scout.id, `${scout.nome} ${scout.cognome}`, getCategoryLabel(selectedCategory), { ...(selectedCategory === 'ricevuta_censimento' ? { importo_pagato: censusAmount, metodo_pagamento: censusReceiptMethod } : {}), validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null })
+      await autoArchiveScannedFile(scout.id, `${scout.nome} ${scout.cognome}`, getCategoryLabel(selectedCategory), { ...(selectedCategory === 'ricevuta_censimento' ? { importo_pagato: censusAmount, metodo_pagamento: censusReceiptMethod } : {}), validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null, ...(isTesseraSanitaria ? { scadenza: tesseraScadenza } : {}) })
       if (!['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce', 'ricevuta_censimento', 'ricevuta_pagamento_ci', 'ricevuta_pagamento_ce', 'Certificato Medico'].includes(selectedCategory)) {
         const categoryDocId = `category_${selectedCategory}_${scout.id}`
         await saveCustomDocToDb({ ragazzo_id: scout.id, doc_id: categoryDocId, titolo: getCategoryLabel(selectedCategory), consegnato: true })
@@ -393,7 +397,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       setScanResult(null)
       setScannedFileObj(null)
       setCensusReceiptAmount('')
-      setValiditaTipo('annual'); setValiditaDal(''); setValiditaAl('')
+      setValiditaTipo('annual'); setValiditaDal(''); setValiditaAl(''); setTesseraScadenza('')
     } catch (err: any) {
       toast.error(err.message || 'Impossibile salvare il documento')
     }
@@ -860,6 +864,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                       <SelectItem value="Certificato Medico">Certificato Medico / Altro Documento</SelectItem>
                     </SelectContent>
                   </Select>
+                  {isTesseraSanitaria && <div className="mt-3 space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3"><Label className="text-xs font-semibold text-amber-950">Scadenza tessera sanitaria</Label><Input type="date" value={tesseraScadenza} onChange={event => setTesseraScadenza(event.target.value)} className="h-9 bg-white" required /><p className="text-[11px] text-amber-800">La scadenza sarà mostrata nell’archivio con stato valida o scaduta.</p></div>}
                   <div className="text-[11px] text-purple-700 mt-1">
                     Il file verrà archiviato e la spunta per <strong>"{getCategoryLabel(selectedCategory)}"</strong> verrà impostata su Consegnato (✅).
                   </div>
@@ -954,6 +959,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                           {af.titolo_documento}
                           <Badge variant="outline" className="text-[10px] bg-slate-50">{af.tipo_documento}</Badge>
                         </div>
+                        {af.scadenza && <Badge variant="outline" className={`text-[10px] ${new Date(af.scadenza + 'T00:00:00').getTime() < new Date(new Date().toDateString()).getTime() ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-emerald-300 bg-emerald-50 text-emerald-700'}`}>{new Date(af.scadenza + 'T00:00:00').getTime() < new Date(new Date().toDateString()).getTime() ? 'Scaduta' : 'Valida'} • {new Date(af.scadenza + 'T00:00:00').toLocaleDateString('it-IT')}</Badge>}
                         <div className="text-[11px] text-slate-500">
                           {af.ragazzo_nome} • {af.file_name} • {new Date(af.created_at).toLocaleDateString()} • {af.validita_tipo === 'forever' ? 'Per sempre' : af.validita_tipo === 'range' ? `Dal ${af.validita_dal || '?'} al ${af.validita_al || '?'}` : 'Anno scout'}
                         </div>
