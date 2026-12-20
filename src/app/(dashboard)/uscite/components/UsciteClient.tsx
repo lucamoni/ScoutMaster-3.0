@@ -341,7 +341,10 @@ export default function UsciteClient({
       setPartecipazioni(prev => prev.map(p => p.ragazzo_id === ragazzoId && p.evento_id === eventoId ? serverPart : p))
       if (field === 'riscosso' && value === true && evento && ['CI', 'CE'].includes((evento.tipo_evento || '').toUpperCase())) {
         const boy = ragazzi.find(item => item.id === ragazzoId)
-        if (boy) await saveEventReceiptStatus(boy, evento)
+        if (boy) {
+          try { await saveEventReceiptStatus(boy, evento) }
+          catch (statusError) { toast.warning(statusError instanceof Error ? `Pagamento salvato; ricevuta da sincronizzare nei Documenti & Privacy: ${statusError.message}` : 'Pagamento salvato; ricevuta da sincronizzare nei Documenti & Privacy.') }
+        }
       }
       if (data.updatedEventoMetodo) {
         setEventi(prev => prev.map(e => e.id === eventoId ? { ...e, metodo_pagamento: data.updatedEventoMetodo } : e))
