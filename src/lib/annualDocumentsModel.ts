@@ -2,7 +2,7 @@ import { validWorkingYear } from '@/lib/utils/workingYear'
 
 export type AnnualDocumentKind = 'custom' | 'file'
 export type AnnualDocumentRecord = { anno_scout: string; kind: AnnualDocumentKind; id: string; dati: unknown }
-export type CustomAnnualDocument = { ragazzo_id: string; doc_id: string; titolo: string; consegnato: boolean; scadenza?: string | null; validita_tipo?: DocumentValidity; validita_dal?: string | null; validita_al?: string | null; anno_scout?: string | null }
+export type CustomAnnualDocument = { ragazzo_id: string; doc_id: string; titolo: string; consegnato: boolean; scadenza?: string | null; validita_tipo?: DocumentValidity | null; validita_dal?: string | null; validita_al?: string | null; anno_scout?: string | null }
 export type DocumentValidity = 'annual' | 'range' | 'forever'
 export type ArchivedAnnualDocument = { id: string; ragazzo_id: string; ragazzo_nome: string; titolo_documento: string; tipo_documento: string; file_name: string; file_url: string; mime_type: string; created_at: string; anno_scout?: string | null; validita_tipo?: DocumentValidity; validita_dal?: string | null; validita_al?: string | null; evento_id?: string | null; tipo_evento?: 'CI' | 'CE' | null; importo_pagato?: number | null; metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta' | null; scadenza?: string | null }
 export type AnnualDocuments = { customDocs: CustomAnnualDocument[]; archivedFiles: ArchivedAnnualDocument[]; legacyCustomDocs: CustomAnnualDocument[]; legacyFiles: ArchivedAnnualDocument[]; legacyUnrecognized: number }
