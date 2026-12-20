@@ -20,7 +20,7 @@ function fakeQuery() {
   let action = 'read'
   let updateValues: Partial<RecordRow> = {}
   let columns = ''
-  const matching = () => [...records.values()].filter(row => [...filters].every(([name, value]) => name.startsWith('not:') ? row[name.slice(4) as keyof RecordRow] !== value : name.startsWith('is:') ? row[name.slice(3) as keyof RecordRow] === value : Array.isArray(value) ? value.includes(row[name as keyof RecordRow]) : row[name as keyof RecordRow] === value))
+  const matching = () => [...records.values()].filter(row => [...filters].every(([name, value]) => name.startsWith('not:') ? ((row[name.slice(4) as keyof RecordRow] ?? null) !== value) : name.startsWith('is:') ? ((row[name.slice(3) as keyof RecordRow] ?? null) === value) : Array.isArray(value) ? value.includes(row[name as keyof RecordRow]) : row[name as keyof RecordRow] === value))
   const result = () => {
     const rows = matching()
     if (action === 'delete') for (const row of rows) records.delete(key(row))
@@ -34,7 +34,7 @@ function fakeQuery() {
     not: (name: string, operator: string, value: unknown) => { if (operator === 'is') filters.set('not:' + name, value); return query },
     in: (name: string, values: unknown[]) => { filters.set(name, values); return query },
     order: () => query,
-    range: async () => ({ data: matching().map(row => columns.includes('file_url') ? row : { anno_scout: row.anno_scout, kind: row.kind, id: row.id, dati: row.dati }), error: null }),
+    range: async () => ({ data: matching().map(row => columns.includes('file_url') ? row : { anno_scout: row.anno_scout, kind: row.kind, id: row.id, dati: row.dati, ...(columns.includes('deleted_at') ? { deleted_at: row.deleted_at } : {}) }), error: null }),
     maybeSingle: async () => ({ data: matching()[0] || null, error: null }),
     upsert: async (row: RecordRow) => { records.set(key(row), row); return { error: null } },
     delete: () => { action = 'delete'; return query },
