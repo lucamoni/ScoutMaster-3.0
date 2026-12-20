@@ -102,6 +102,8 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
     setArchivedFiles(previous => [{ ...item, file_url: documentFileUrl(currentYear, item.id) }, ...previous.filter(file => file.id !== item.id)])
   }
 
+  const validityLabel = (file: ArchivedDocumentFile) => file.validita_tipo === 'forever' ? 'Validità: per sempre' : file.validita_tipo === 'range' && file.validita_dal && file.validita_al ? `Validità: dal ${new Date(file.validita_dal).toLocaleDateString('it-IT')} al ${new Date(file.validita_al).toLocaleDateString('it-IT')}` : 'Validità: anno scout'
+
   const cleanFileNameToTitle = (fileName: string) => {
     return fileName
       .replace(/\.[^/.]+$/, "")
@@ -311,7 +313,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
                             <File className="w-4 h-4 text-purple-600 shrink-0" />
                             <div className="truncate">
                               <div className="font-semibold text-xs text-purple-950 truncate">{file.titolo_documento}</div>
-                              <div className="text-[10px] text-purple-600">{file.file_name}</div>
+                              <div className="text-[10px] text-purple-600">{file.file_name}</div><div className="text-[10px] text-slate-500">{validityLabel(file)}</div>
                             </div>
                           </div>
 
