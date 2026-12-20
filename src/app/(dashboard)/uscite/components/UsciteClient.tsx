@@ -91,11 +91,14 @@ export default function UsciteClient({
     setSavingReceipt(true)
     try {
       const type = (receiptTarget.event.tipo_evento || '').toUpperCase() as 'CI' | 'CE'
-      const response = await fetch('/api/uscite/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ragazziIds: [receiptTarget.boy.id], eventoId: receiptTarget.event.id, riscosso: true, metodoPagamento: receiptTarget.method, quotaDovuta: amount, aggiornaMetodoEvento: false }) })
-      const result = await response.json()
-      if (!response.ok || !result.success) throw new Error(result.error || 'Pagamento non registrato in Cassa')
-      const updated = result.updatedPartecipazioni?.[0] as Partecipazione | undefined
-      if (updated) setPartecipazioni(prev => [...prev.filter(p => !(p.ragazzo_id === updated.ragazzo_id && p.evento_id === updated.evento_id)), updated])
+      const alreadyPaid = partecipazioni.some(part => part.ragazzo_id === receiptTarget.boy.id && part.evento_id === receiptTarget.event.id && part.riscosso === true)
+      if (!alreadyPaid) {
+        const response = await fetch('/api/uscite/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ragazziIds: [receiptTarget.boy.id], eventoId: receiptTarget.event.id, riscosso: true, metodoPagamento: receiptTarget.method, quotaDovuta: amount, aggiornaMetodoEvento: false }) })
+        const result = await response.json()
+        if (!response.ok || !result.success) throw new Error(result.error || 'Pagamento non registrato in Cassa')
+        const updated = result.updatedPartecipazioni?.[0] as Partecipazione | undefined
+        if (updated) setPartecipazioni(prev => [...prev.filter(p => !(p.ragazzo_id === updated.ragazzo_id && p.evento_id === updated.evento_id)), updated])
+      }
 
       await saveEventReceiptStatus(receiptTarget.boy, receiptTarget.event)
       if (receiptFile) {
@@ -920,6 +923,7 @@ export default function UsciteClient({
                                 onCheckedChange={(checked) => updatePartecipazione(r.id, e.id, 'riscosso', checked === true)}
                                 className="h-4 w-4 touch-min"
                               />
+                              {p?.riscosso && ['CI', 'CE'].includes((e.tipo_evento || '').toUpperCase()) && !hasEventReceipt(r.id, e) && <button type="button" className="text-[9px] text-blue-700 underline whitespace-nowrap" onClick={() => openEventReceiptDialog(r, e, p)} title="Carica la ricevuta senza modificare il pagamento">Ricevuta</button>}
                               <Select
                                 value={toCanonicalMetodo(p?.metodo_pagamento || e.metodo_pagamento)}
                                 onValueChange={(val) => updatePartecipazione(r.id, e.id, 'metodo_pagamento', val)}
@@ -1044,6 +1048,7 @@ export default function UsciteClient({
                         >
                           {isPaid ? '✓ Pagato' : 'Non Pagato'}
                         </button>
+                        {isPaid && ['CI', 'CE'].includes((e.tipo_evento || '').toUpperCase()) && !hasEventReceipt(r.id, e) && <Button type="button" size="sm" variant="outline" className="col-span-2 h-9 text-xs" onClick={() => openEventReceiptDialog(r, e, p)}>Carica ricevuta</Button>}
                       </div>
                     </div>
                   )
