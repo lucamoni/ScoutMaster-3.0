@@ -363,7 +363,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     const restored: ArchivedDocumentFile[] = []
     for (const file of files) {
       try {
-        const response = await fetch('/api/documenti-annuali', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'restore', year: currentYear, id: file.id }) })
+        const response = await fetch('/api/documenti-annuali', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'restore-rollback', year: currentYear, id: file.id }) })
         if (response.ok) restored.push(file)
       } catch { /* keep the file in the trash if restoration fails */ }
     }
