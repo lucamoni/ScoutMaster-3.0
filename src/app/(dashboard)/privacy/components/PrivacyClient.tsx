@@ -318,6 +318,8 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
           setSelectedCategory('scheda_medica_ci')
         } else if (ext.scheda_medica_ce || ext.tipo_documento_riconosciuto?.includes('Estivo')) {
           setSelectedCategory('scheda_medica_ce')
+        } else if (/tessera[ _-]*sanitaria/i.test(ext.tipo_documento_riconosciuto || '')) {
+          setSelectedCategory('tessera_sanitaria')
         } else if (ext.ricevuta_censimento || ext.tipo_documento_riconosciuto?.includes('Censimento')) {
           setSelectedCategory('ricevuta_censimento')
         } else {
@@ -862,6 +864,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                     <SelectContent>
                       {categories.filter(category => category.active && !category.deleted && category.key !== 'ricevuta_pagamento_ci' && category.key !== 'ricevuta_pagamento_ce').map(category => <SelectItem key={category.key} value={category.key}>{category.label}</SelectItem>)}
                       <SelectItem value="Certificato Medico">Certificato Medico / Altro Documento</SelectItem>
+                      <SelectItem value="tessera_sanitaria">Tessera Sanitaria</SelectItem>
                     </SelectContent>
                   </Select>
                   {isTesseraSanitaria && <div className="mt-3 space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3"><Label className="text-xs font-semibold text-amber-950">Scadenza tessera sanitaria</Label><Input type="date" value={tesseraScadenza} onChange={event => setTesseraScadenza(event.target.value)} className="h-9 bg-white" required /><p className="text-[11px] text-amber-800">La scadenza sarà mostrata nell’archivio con stato valida o scaduta.</p></div>}
