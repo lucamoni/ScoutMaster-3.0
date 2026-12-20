@@ -405,7 +405,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
       </Dialog>
 
       {/* MODALE CARICAMENTO DOCUMENTO DEDICATO ALLA PERSONA */}
-      <Dialog open={isUploadOpen} onOpenChange={setIsUploadOpen}>
+      <Dialog open={isUploadOpen} onOpenChange={open => { setIsUploadOpen(open); if (!open) { setValiditaTipo('annual'); setValiditaDal(''); setValiditaAl('') } }}>
         <DialogContent className="sm:max-w-[480px]">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-purple-900 flex items-center gap-2">
