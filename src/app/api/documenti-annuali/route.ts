@@ -142,7 +142,7 @@ export async function PATCH(request: Request) {
         if (customError) throw customError
         const matches = (customRows || []).filter(row => {
           const custom = row.dati && typeof row.dati === 'object' && !Array.isArray(row.dati) ? row.dati as Record<string, unknown> : {}
-          return custom.ragazzo_id === boyId && (custom.doc_id === documentType || custom.titolo === metadata.titolo_documento)
+          return custom.ragazzo_id === boyId && (custom.doc_id === documentType || custom.doc_id === `category_${documentType}_${boyId}` || custom.titolo === metadata.titolo_documento)
         })
         for (const row of matches) {
           const custom = row.dati && typeof row.dati === 'object' && !Array.isArray(row.dati) ? row.dati as Record<string, unknown> : {}
