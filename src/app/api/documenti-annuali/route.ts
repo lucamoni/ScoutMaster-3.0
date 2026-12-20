@@ -1,4 +1,4 @@
-import { authorizationErrorResponse, requireAuthenticatedUser } from '@/lib/security/auth'
+import { authorizationErrorResponse, requireAuthenticatedUser, requireRole } from '@/lib/security/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getAnnualBoy } from '@/lib/annualRoster/server'
 import { AnnualDocumentInputError, documentId, documentKind, documentYear, groupAnnualDocuments, parseAnnualDocument, documentFileUrl, type AnnualDocumentRecord } from '@/lib/annualDocumentsModel'
@@ -87,6 +87,7 @@ export async function DELETE(request: Request) {
     sameOrigin(request)
     const body = await input(request)
     if (body?.action === 'empty-trash') {
+      await requireRole(['admin'])
       const { data, error } = await createAdminClient().from('documenti_annuali').delete().not('deleted_at', 'is', null).select('id')
       if (error) throw error
       return reply({ ok: true, deleted: data?.length || 0 })
@@ -94,6 +95,12 @@ export async function DELETE(request: Request) {
     const year = documentYear(body?.year, true)
     const kind = documentKind(body?.kind)
     const id = documentId(body?.id)
+    if (kind === 'custom') {
+      const { data: deleted, error } = await createAdminClient().from('documenti_annuali').delete().eq('anno_scout', year).eq('kind', kind).eq('id', id).select('id').maybeSingle()
+      if (error) throw error
+      if (!deleted) return reply({ error: 'Documento non trovato: aggiorna la pagina e riprova.' }, 404)
+      return reply({ ok: true, year, kind, id })
+    }
     const { data: moved, error } = await createAdminClient()
       .from('documenti_annuali')
       .update({ deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() })
