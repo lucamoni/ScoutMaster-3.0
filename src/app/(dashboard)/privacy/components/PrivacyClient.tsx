@@ -825,10 +825,15 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                           >
                             {cd.consegnato ? <Check className="w-3 h-3" /> : <X className="w-3 h-3" />}
                             <span>{cd.titolo}</span>
-                            <Trash2 
-                              className="w-3 h-3 text-slate-400 hover:text-rose-600 ml-1" 
-                              onClick={(e) => { e.stopPropagation(); deleteCustomDoc(cd.doc_id); }}
-                            />
+                            <button
+                              type="button"
+                              aria-label={`Elimina ${cd.titolo}`}
+                              title="Elimina documento"
+                              className="ml-1 inline-flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                              onClick={(e) => { e.preventDefault(); e.stopPropagation(); void deleteCustomDoc(cd.doc_id); }}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           </Badge>
                         ))}
 
