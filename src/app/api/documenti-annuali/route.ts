@@ -1,7 +1,7 @@
 import { authorizationErrorResponse, requireAuthenticatedUser } from '@/lib/security/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getAnnualBoy } from '@/lib/annualRoster/server'
-import { AnnualDocumentInputError, documentId, documentKind, documentYear, groupAnnualDocuments, parseAnnualDocument, type AnnualDocumentRecord } from '@/lib/annualDocumentsModel'
+import { AnnualDocumentInputError, documentId, documentKind, documentYear, groupAnnualDocuments, parseAnnualDocument, documentFileUrl, type AnnualDocumentRecord } from '@/lib/annualDocumentsModel'
 
 export const dynamic = 'force-dynamic'
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -20,6 +20,19 @@ export async function GET(request: Request) {
   try {
     await requireAuthenticatedUser()
     const params = new URL(request.url).searchParams
+    if (params.get('trash') === '1') {
+      const { data, error } = await createAdminClient().from('documenti_annuali')
+        .select('anno_scout,id,dati,deleted_at')
+        .not('deleted_at', 'is', null)
+        .eq('kind', 'file')
+        .order('deleted_at', { ascending: false })
+      if (error) throw error
+      const trashFiles = (data || []).map(row => {
+        const item = row.dati && typeof row.dati === 'object' && !Array.isArray(row.dati) ? row.dati as Record<string, unknown> : {}
+        return { ...item, id: row.id, anno_scout: row.anno_scout, deleted_at: row.deleted_at, file_url: documentFileUrl(row.anno_scout, row.id) }
+      })
+      return reply({ trashFiles })
+    }
     const year = documentYear(params.get('year'), params.has('id'))
     const db = createAdminClient()
     if (params.has('id')) {
