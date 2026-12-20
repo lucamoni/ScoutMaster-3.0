@@ -424,7 +424,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const handleConfirmNewScoutFromOcr = async () => {
     if (!scanResult || !scanResult.extracted) return
     if (selectedCategory === 'ricevuta_censimento') { toast.error('Prima crea il ragazzo, poi registra il censimento dalla sezione Censimento con la relativa ricevuta'); return }
-    if (isTesseraSanitaria && !tesseraScadenza) { toast.error('Inserisci la data di scadenza della tessera sanitaria'); return }
+    if (categoryUsesExpiry && !tesseraScadenza) { toast.error('Inserisci la data di scadenza richiesta per questa categoria'); return }
     const ext = scanResult.extracted
 
     try {
@@ -446,7 +446,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       const { data, error } = await annualBoyCreate(newRagazzoPayload, currentYear)
       if (error) throw error
 
-      await autoArchiveScannedFile(data.id, `${data.nome} ${data.cognome}`, getCategoryLabel(selectedCategory), { validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null, ...(isTesseraSanitaria ? { scadenza: tesseraScadenza } : {}) })
+      await autoArchiveScannedFile(data.id, `${data.nome} ${data.cognome}`, getCategoryLabel(selectedCategory), { ...(categoryUsesValidity ? { validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null } : {}), ...(categoryUsesExpiry ? { scadenza: tesseraScadenza } : {}) })
       const isSystemField = ['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce'].includes(selectedCategory)
       if (!isSystemField && categories.some(category => category.key === selectedCategory && !category.deleted)) await saveCustomDocToDb({ ragazzo_id: data.id, doc_id: `category_${selectedCategory}_${data.id}`, titolo: getCategoryLabel(selectedCategory), consegnato: true })
       const { data: updated, error: updateError } = isSystemField ? await annualBoyUpdate(data.id, { [selectedCategory]: true }, currentYear) : { data, error: null }
