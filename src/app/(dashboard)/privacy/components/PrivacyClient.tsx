@@ -399,7 +399,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     }
 
     try {
-      await autoArchiveScannedFile(scout.id, `${scout.nome} ${scout.cognome}`, getCategoryLabel(selectedCategory), { ...(selectedCategory === 'ricevuta_censimento' ? { importo_pagato: censusAmount, metodo_pagamento: censusReceiptMethod } : {}), ...(categoryUsesValidity ? { validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null } : {}), ...(categoryUsesExpiry ? { scadenza: tesseraScadenza } : {}) })
+      await autoArchiveScannedFile(scout.id, `${scout.nome} ${scout.cognome}`, getCategoryLabel(selectedCategory), { ...(selectedCategory === 'ricevuta_censimento' ? { importo_pagato: censusAmount, metodo_pagamento: censusReceiptMethod } : {}), validita_tipo: categoryUsesValidity ? validitaTipo : null, validita_dal: categoryUsesValidity && validitaTipo === 'range' ? validitaDal : null, validita_al: categoryUsesValidity && validitaTipo === 'range' ? validitaAl : null, ...(categoryUsesExpiry ? { scadenza: tesseraScadenza } : {}) })
       if (!['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce', 'ricevuta_censimento', 'ricevuta_pagamento_ci', 'ricevuta_pagamento_ce', 'Certificato Medico'].includes(selectedCategory)) {
         const categoryDocId = `category_${selectedCategory}_${scout.id}`
         await saveCustomDocToDb({ ragazzo_id: scout.id, doc_id: categoryDocId, titolo: getCategoryLabel(selectedCategory), consegnato: true, ...(categoryUsesExpiry ? { scadenza: tesseraScadenza } : {}), ...(categoryUsesValidity ? { validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null } : {}) })
@@ -448,7 +448,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
 
       await autoArchiveScannedFile(data.id, `${data.nome} ${data.cognome}`, getCategoryLabel(selectedCategory), { ...(categoryUsesValidity ? { validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null } : {}), ...(categoryUsesExpiry ? { scadenza: tesseraScadenza } : {}) })
       const isSystemField = ['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce'].includes(selectedCategory)
-      if (!isSystemField && categories.some(category => category.key === selectedCategory && !category.deleted)) await saveCustomDocToDb({ ragazzo_id: data.id, doc_id: `category_${selectedCategory}_${data.id}`, titolo: getCategoryLabel(selectedCategory), consegnato: true })
+      if (!isSystemField && categories.some(category => category.key === selectedCategory && !category.deleted)) await saveCustomDocToDb({ ragazzo_id: data.id, doc_id: `category_${selectedCategory}_${data.id}`, titolo: getCategoryLabel(selectedCategory), consegnato: true, ...(categoryUsesExpiry ? { scadenza: tesseraScadenza } : {}), ...(categoryUsesValidity ? { validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null } : {}) })
       const { data: updated, error: updateError } = isSystemField ? await annualBoyUpdate(data.id, { [selectedCategory]: true }, currentYear) : { data, error: null }
       if (updateError) throw updateError
 
@@ -1013,7 +1013,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                         </div>
                         {af.scadenza && <Badge variant="outline" className={`text-[10px] ${new Date(af.scadenza + 'T00:00:00').getTime() < new Date(new Date().toDateString()).getTime() ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-emerald-300 bg-emerald-50 text-emerald-700'}`}>{new Date(af.scadenza + 'T00:00:00').getTime() < new Date(new Date().toDateString()).getTime() ? 'Scaduta' : 'Valida'} • {new Date(af.scadenza + 'T00:00:00').toLocaleDateString('it-IT')}</Badge>}
                         <div className="text-[11px] text-slate-500">
-                          {af.ragazzo_nome} • {af.file_name} • {new Date(af.created_at).toLocaleDateString()} • {af.validita_tipo === 'forever' ? 'Per sempre' : af.validita_tipo === 'range' ? `Dal ${af.validita_dal || '?'} al ${af.validita_al || '?'}` : 'Anno scout'}
+                          {af.ragazzo_nome} • {af.file_name} • {new Date(af.created_at).toLocaleDateString()} • {af.validita_tipo === 'forever' ? 'Per sempre' : af.validita_tipo === 'range' ? `Dal ${af.validita_dal || '?'} al ${af.validita_al || '?'}` : af.validita_tipo === 'annual' ? 'Anno scout' : ''}
                         </div>
                       </div>
 
