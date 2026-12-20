@@ -686,7 +686,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
             <tbody className="divide-y divide-slate-100">
               {filteredRagazzi.map((r, i) => {
                 const waLink = getWhatsAppReminder(r)
-                const ragazzoCustomDocs = customDocs.filter(cd => cd.ragazzo_id === r.id)
+                const ragazzoCustomDocs = customDocs.filter(cd => cd.ragazzo_id === r.id && !cd.doc_id.startsWith('category_'))
                 const ragazzoArchivedFiles = archivedFiles.filter(af => af.ragazzo_id === r.id)
 
                 return (
