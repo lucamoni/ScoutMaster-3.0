@@ -312,26 +312,45 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   }
 
   const deleteCustomDoc = async (docId: string) => {
+    if (!confirm('Eliminare questo documento personalizzato?')) return
     try {
       await deleteAnnualDocument(currentYear, 'custom', docId)
       setCustomDocs(previous => previous.filter(doc => doc.doc_id !== docId))
       toast.success('Documento personalizzato rimosso')
-    } catch { toast.error('Documento non eliminato') }
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Documento non eliminato. Riprova.') }
   }
 
   const handleDeleteArchivedFile = async (fileId: string) => {
-    if (!confirm('Eliminare questo documento dall’archivio dell’anno selezionato?')) return
+    if (!confirm('Eliminare definitivamente questo file dall’archivio? La spunta di consegna cartacea resterà invariata.')) return
     try {
       const archived = archivedFiles.find(file => file.id === fileId)
       await deleteAnnualDocument(currentYear, 'file', fileId)
       setArchivedFiles(previous => previous.filter(file => file.id !== fileId))
       if (archived?.tipo_documento === 'ricevuta_censimento') {
         const { error } = await annualBoyUpdate(archived.ragazzo_id, { ricevuta_censimento: false }, currentYear)
-        if (error) toast.warning('Documento eliminato, ma la flag censimento non è stata aggiornata')
+        if (error) toast.warning('File eliminato, ma la flag censimento non è stata aggiornata')
         else setRagazzi(previous => previous.map(person => person.id === archived.ragazzo_id ? { ...person, ricevuta_censimento: false } : person))
       }
-      toast.success('File rimosso dall’archivio')
-    } catch { toast.error('File non eliminato') }
+      toast.success('File eliminato dall’archivio')
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'File non eliminato. Riprova.') }
+  }
+
+  const handleDeleteLegacyFile = async (fileId: string) => {
+    if (!confirm('Eliminare definitivamente questo documento precedente senza anno?')) return
+    try {
+      await deleteAnnualDocument('legacy', 'file', fileId)
+      setLegacyFiles(previous => previous.filter(file => file.id !== fileId))
+      toast.success('Documento precedente eliminato')
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Documento precedente non eliminato') }
+  }
+
+  const handleDeleteLegacyCustomDoc = async (docId: string) => {
+    if (!confirm('Eliminare definitivamente questo documento precedente senza anno?')) return
+    try {
+      await deleteAnnualDocument('legacy', 'custom', docId)
+      setLegacyCustomDocs(previous => previous.filter(doc => doc.doc_id !== docId))
+      toast.success('Documento precedente eliminato')
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Documento precedente non eliminato') }
   }
 
   const toggleStatus = async (
@@ -609,7 +628,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     const status = savedStatus?.consegnato ?? files.length > 0
     const validityLabel = metadataSource?.validita_tipo === 'forever' ? 'Per sempre' : metadataSource?.validita_tipo === 'range' ? `Dal ${metadataSource.validita_dal || '?'} al ${metadataSource.validita_al || '?'}` : metadataSource?.validita_tipo === 'annual' ? 'Anno scout' : ''
     const metadataLabel = [metadataSource?.scadenza ? `Scad. ${new Date(`${metadataSource.scadenza}T00:00:00`).toLocaleDateString('it-IT')}` : '', validityLabel].filter(Boolean).join(' · ')
-    return <td key={category.key} className="p-0"><button type="button" onClick={() => openCategoryStatusEditor(r, category)} className={cn('w-full min-h-[44px] flex flex-col items-center justify-center border-r border-slate-100', status ? (files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700') : 'bg-rose-50/60 text-rose-400')} title={status ? 'Apri i dettagli e modifica la consegna' : 'Segna come consegnato, anche senza allegare un file'}>{status ? <><Check className="h-5 w-5"/><span className="text-[9px]">{files.length ? `${files.length} file` : 'No File'}</span>{metadataLabel && <span className="text-[9px] leading-tight text-center px-1">{metadataLabel}</span>}</> : <X className="h-4 w-4"/>}</button></td>
+    return <td key={category.key} className="p-0"><div className="flex items-stretch justify-center"><button type="button" onClick={() => openCategoryStatusEditor(r, category)} className={cn('flex-1 min-w-0 min-h-[44px] flex flex-col items-center justify-center border-r border-slate-100', status ? (files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700') : 'bg-rose-50/60 text-rose-400')} title={status ? 'Apri i dettagli e modifica la consegna' : 'Segna come consegnato, anche senza allegare un file'}>{status ? <><Check className="h-5 w-5"/><span className="text-[9px]">{files.length ? `${files.length} file` : 'No File'}</span>{metadataLabel && <span className="text-[9px] leading-tight text-center px-1">{metadataLabel}</span>}</> : <X className="h-4 w-4"/>}</button>{savedStatus && <button type="button" onClick={() => deleteCustomDoc(statusId)} className="px-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="Elimina la registrazione del documento (non elimina eventuali file caricati)"><Trash2 className="h-3.5 w-3.5"/></button>}</div></td>
   }
 
   const renderEventReceiptCell = (r: Ragazzo, tipoEvento: 'CI' | 'CE') => {
@@ -1049,6 +1068,8 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
               files={targetRagazzoForArchivio ? legacyFiles.filter(file => file.ragazzo_id === targetRagazzoForArchivio.id) : legacyFiles}
               customDocs={targetRagazzoForArchivio ? legacyCustomDocs.filter(doc => doc.ragazzo_id === targetRagazzoForArchivio.id) : legacyCustomDocs}
               year={currentYear}
+              onDeleteFile={handleDeleteLegacyFile}
+              onDeleteCustomDoc={handleDeleteLegacyCustomDoc}
             />
             <div className="space-y-2">
               <h3 className="font-bold text-slate-800 text-xs">File Salvati in Archivio ({targetRagazzoForArchivio ? archivedFiles.filter(a => a.ragazzo_id === targetRagazzoForArchivio.id).length : archivedFiles.length}):</h3>
