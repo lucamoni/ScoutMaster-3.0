@@ -129,6 +129,8 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const isTesseraSanitaria = /tessera[ _-]*sanitaria/i.test(`${selectedCategory} ${selectedCategoryConfig?.label || ''}`)
   const categoryUsesExpiry = selectedCategoryConfig?.gestisciScadenza === true || isTesseraSanitaria
   const categoryUsesValidity = selectedCategoryConfig?.gestisciValidita === true && !isTesseraSanitaria
+  // Quando la categoria prevede entrambe le opzioni, la validità annuale vale già fino alla fine dell'anno scout: non serve una seconda data.
+  const categoryExpiryRequired = categoryUsesExpiry && !(categoryUsesValidity && validitaTipo === 'annual')
   const [shouldUpdateAnagrafica, setShouldUpdateAnagrafica] = useState<boolean>(true)
   const [scannedFileObj, setScannedFileObj] = useState<File | null>(null)
   const [censusReceiptAmount, setCensusReceiptAmount] = useState('')
@@ -238,7 +240,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     if (!statusEditor) return
     const { ragazzo, category } = statusEditor
     const isHealthCard = /tessera[ _-]*sanitaria/i.test(`${category.key} ${category.label}`)
-    const needsExpiry = isHealthCard || category.gestisciScadenza === true
+    const needsExpiry = (isHealthCard || category.gestisciScadenza === true) && !(category.gestisciValidita === true && statusValidityType === 'annual')
     const needsValidity = !isHealthCard && category.gestisciValidita === true
     if (statusConsegna && needsExpiry) {
       const parsed = new Date(`${statusExpiry}T00:00:00`)
@@ -249,7 +251,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       if (!statusValidityFrom || !statusValidityTo || Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) { toast.error('Controlla le date del periodo di validità'); return }
     }
     try {
-      await saveCustomDocToDb({ ragazzo_id: ragazzo.id, doc_id: `category_${category.key}_${ragazzo.id}`, titolo: category.label, consegnato: statusConsegna, ...(needsExpiry ? { scadenza: statusConsegna ? statusExpiry : null } : {}), ...(needsValidity ? { validita_tipo: statusConsegna ? statusValidityType : null, validita_dal: statusConsegna && statusValidityType === 'range' ? statusValidityFrom : null, validita_al: statusConsegna && statusValidityType === 'range' ? statusValidityTo : null } : {}) })
+      await saveCustomDocToDb({ ragazzo_id: ragazzo.id, doc_id: `category_${category.key}_${ragazzo.id}`, titolo: category.label, consegnato: statusConsegna, scadenza: needsExpiry && statusConsegna ? statusExpiry : null, ...(needsValidity ? { validita_tipo: statusConsegna ? statusValidityType : null, validita_dal: statusConsegna && statusValidityType === 'range' ? statusValidityFrom : null, validita_al: statusConsegna && statusValidityType === 'range' ? statusValidityTo : null } : {}) })
       setStatusEditor(null)
     } catch { toast.error(`Impossibile aggiornare ${category.label} per ${ragazzo.nome}`) }
   }
@@ -424,7 +426,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
 
     const updatePayload: RagazzoUpdate = {}
     const censusAmount = Number(censusReceiptAmount)
-    if (categoryUsesExpiry && !tesseraScadenza) { toast.error('Inserisci la data di scadenza richiesta per questa categoria'); return }
+    if (categoryExpiryRequired && !tesseraScadenza) { toast.error('Inserisci la data di scadenza richiesta per questa categoria'); return }
     if (selectedCategory === 'ricevuta_censimento' && (!censusReceiptAmount.trim() || !Number.isFinite(censusAmount) || censusAmount < 0)) { toast.error('Inserisci l’importo effettivamente pagato per il censimento'); return }
     if (selectedCategory === 'ricevuta_censimento') { updatePayload.quota_censimento = true; updatePayload.importo_censimento = censusAmount; updatePayload.ricevuta_censimento = true }
 
@@ -447,10 +449,10 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     }
 
     try {
-      await autoArchiveScannedFile(scout.id, `${scout.nome} ${scout.cognome}`, getCategoryLabel(selectedCategory), { ...(selectedCategory === 'ricevuta_censimento' ? { importo_pagato: censusAmount, metodo_pagamento: censusReceiptMethod } : {}), validita_tipo: categoryUsesValidity ? validitaTipo : null, validita_dal: categoryUsesValidity && validitaTipo === 'range' ? validitaDal : null, validita_al: categoryUsesValidity && validitaTipo === 'range' ? validitaAl : null, ...(categoryUsesExpiry ? { scadenza: tesseraScadenza } : {}) })
+      await autoArchiveScannedFile(scout.id, `${scout.nome} ${scout.cognome}`, getCategoryLabel(selectedCategory), { ...(selectedCategory === 'ricevuta_censimento' ? { importo_pagato: censusAmount, metodo_pagamento: censusReceiptMethod } : {}), validita_tipo: categoryUsesValidity ? validitaTipo : null, validita_dal: categoryUsesValidity && validitaTipo === 'range' ? validitaDal : null, validita_al: categoryUsesValidity && validitaTipo === 'range' ? validitaAl : null, ...(categoryExpiryRequired ? { scadenza: tesseraScadenza } : {}) })
       if (!['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce', 'ricevuta_censimento', 'ricevuta_pagamento_ci', 'ricevuta_pagamento_ce', 'Certificato Medico'].includes(selectedCategory)) {
         const categoryDocId = `category_${selectedCategory}_${scout.id}`
-        await saveCustomDocToDb({ ragazzo_id: scout.id, doc_id: categoryDocId, titolo: getCategoryLabel(selectedCategory), consegnato: true, ...(categoryUsesExpiry ? { scadenza: tesseraScadenza } : {}), ...(categoryUsesValidity ? { validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null } : {}) })
+        await saveCustomDocToDb({ ragazzo_id: scout.id, doc_id: categoryDocId, titolo: getCategoryLabel(selectedCategory), consegnato: true, ...(categoryExpiryRequired ? { scadenza: tesseraScadenza } : {}), ...(categoryUsesValidity ? { validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null } : {}) })
       }
       if (Object.keys(updatePayload).length > 0) {
         const { error } = await annualBoyUpdate(scout.id, updatePayload, currentYear, selectedCategory === 'ricevuta_censimento' ? { method: censusReceiptMethod } : undefined)
@@ -472,7 +474,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const handleConfirmNewScoutFromOcr = async () => {
     if (!scanResult || !scanResult.extracted) return
     if (selectedCategory === 'ricevuta_censimento') { toast.error('Prima crea il ragazzo, poi registra il censimento dalla sezione Censimento con la relativa ricevuta'); return }
-    if (categoryUsesExpiry && !tesseraScadenza) { toast.error('Inserisci la data di scadenza richiesta per questa categoria'); return }
+    if (categoryExpiryRequired && !tesseraScadenza) { toast.error('Inserisci la data di scadenza richiesta per questa categoria'); return }
     const ext = scanResult.extracted
 
     try {
@@ -892,10 +894,11 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
           <DialogHeader><DialogTitle className="flex items-center gap-2"><FileCheck className="h-5 w-5 text-indigo-600"/> {statusEditor?.category.label}</DialogTitle><DialogDescription>Per {statusEditor?.ragazzo.nome} {statusEditor?.ragazzo.cognome}. Puoi registrare il documento anche senza caricare un file.</DialogDescription></DialogHeader>
           <div className="space-y-4">
             <div className="rounded-xl border bg-slate-50 p-3 flex items-center justify-between gap-3"><div><div className="text-sm font-medium text-slate-800">Documento consegnato</div><div className="text-xs text-slate-500">La spunta verrà aggiornata nella tabella.</div></div><Button size="sm" variant={statusConsegna ? "default" : "outline"} onClick={() => setStatusConsegna(!statusConsegna)}>{statusConsegna ? '✓ Sì, consegnato' : 'No, non consegnato'}</Button></div>
-            {statusConsegna && statusEditor && (statusEditor.category.gestisciScadenza || /tessera[ _-]*sanitaria/i.test(`${statusEditor.category.key} ${statusEditor.category.label}`)) && <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4"><div className="font-medium text-sm text-amber-950">Data di scadenza</div><p className="text-xs text-amber-800">Inserisci la data riportata sul documento.</p><Input type="date" value={statusExpiry} onChange={event => setStatusExpiry(event.target.value)} className="bg-white"/></div>}
+            {statusConsegna && statusEditor && (statusEditor.category.gestisciScadenza || /tessera[ _-]*sanitaria/i.test(`${statusEditor.category.key} ${statusEditor.category.label}`)) && !(statusEditor.category.gestisciValidita && statusValidityType === 'annual') && <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4"><div className="font-medium text-sm text-amber-950">Data di scadenza</div><p className="text-xs text-amber-800">Inserisci la data riportata sul documento.</p><Input type="date" value={statusExpiry} onChange={event => setStatusExpiry(event.target.value)} className="bg-white"/></div>}
             {statusConsegna && statusEditor && statusEditor.category.gestisciValidita && !/tessera[ _-]*sanitaria/i.test(`${statusEditor.category.key} ${statusEditor.category.label}`) && <div className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/60 p-4"><div><div className="font-medium text-sm text-indigo-950">Periodo di validità</div><p className="text-xs text-indigo-800 mt-1">Scegli come deve essere considerato valido questo documento.</p></div>
               <Select value={statusValidityType} onValueChange={value => setStatusValidityType((value || 'annual') as 'annual' | 'range' | 'forever')}><SelectTrigger className="bg-white"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="annual">Per l’anno scout</SelectItem><SelectItem value="range">Da una data a un’altra</SelectItem><SelectItem value="forever">Senza scadenza (per sempre)</SelectItem></SelectContent></Select>
               {statusValidityType === 'range' && <div className="grid grid-cols-2 gap-3"><div className="space-y-1"><Label>Valido dal</Label><Input type="date" value={statusValidityFrom} onChange={event => setStatusValidityFrom(event.target.value)} className="bg-white"/></div><div className="space-y-1"><Label>Valido fino al</Label><Input type="date" value={statusValidityTo} onChange={event => setStatusValidityTo(event.target.value)} className="bg-white"/></div></div>}
+              {statusValidityType === 'annual' && statusEditor.category.gestisciScadenza && <p className="text-xs text-indigo-800">La validità termina automaticamente alla fine dell’anno scout: non serve inserire un’altra data di scadenza.</p>}
             </div>}
             <p className="text-xs text-slate-500">Non è necessario allegare un file: la spunta e le date vengono salvate nella scheda del ragazzo.</p>
           </div>
