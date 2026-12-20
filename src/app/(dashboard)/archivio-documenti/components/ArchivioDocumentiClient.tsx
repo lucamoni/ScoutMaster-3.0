@@ -55,6 +55,7 @@ interface ArchivedDocumentFile {
   tipo_evento?: 'CI' | 'CE' | null
   importo_pagato?: number | null
   metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta' | null
+  scadenza?: string | null
 }
 
 export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEventi = [] }: { initialRagazzi: Ragazzo[]; currentYear: string; initialEventi?: Evento[] }) {
@@ -81,6 +82,8 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
   const [validitaTipo, setValiditaTipo] = useState<'annual' | 'range' | 'forever'>('annual')
   const [validitaDal, setValiditaDal] = useState('')
   const [validitaAl, setValiditaAl] = useState('')
+  const [tesseraScadenza, setTesseraScadenza] = useState('')
+  const isTesseraSanitaria = /tessera[ _-]*sanitaria/i.test(`${uploadTipoDoc} ${uploadTitolo}`)
   const isCensusReceipt = uploadTipoDoc === 'ricevuta_censimento'
   const isEventReceipt = uploadTipoDoc === 'ricevuta_pagamento_ci' || uploadTipoDoc === 'ricevuta_pagamento_ce'
   const selectedEvent = initialEventi.find(event => event.id === uploadEventoId)
@@ -102,6 +105,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
     setArchivedFiles(previous => [{ ...item, file_url: documentFileUrl(currentYear, item.id) }, ...previous.filter(file => file.id !== item.id)])
   }
 
+  const expiryLabel = (file: ArchivedDocumentFile) => !file.scadenza ? null : new Date(`${file.scadenza}T00:00:00`).getTime() < new Date(new Date().toDateString()).getTime() ? 'Tessera sanitaria scaduta' : 'Tessera sanitaria valida'
   const validityLabel = (file: ArchivedDocumentFile) => file.validita_tipo === 'forever' ? 'Validità: per sempre' : file.validita_tipo === 'range' && file.validita_dal && file.validita_al ? `Validità: dal ${new Date(file.validita_dal).toLocaleDateString('it-IT')} al ${new Date(file.validita_al).toLocaleDateString('it-IT')}` : 'Validità: anno scout'
 
   const cleanFileNameToTitle = (fileName: string) => {
@@ -139,6 +143,8 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
         reader.readAsDataURL(file)
       })
       const finalTitle = uploadTitolo.trim() || cleanFileNameToTitle(file.name)
+      const requiresHealthCardExpiry = /tessera[ _-]*sanitaria/i.test(`${uploadTipoDoc} ${finalTitle}`)
+      if (requiresHealthCardExpiry && !tesseraScadenza) throw new Error('Inserisci la data di scadenza della tessera sanitaria')
 
       const amount = uploadImporto.trim() === '' ? null : Number(uploadImporto)
       if ((isCensusReceipt || isEventReceipt) && (amount === null || !Number.isFinite(amount) || amount < 0)) throw new Error('Inserisci l’importo effettivamente pagato')
@@ -152,6 +158,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
           validita_tipo: validitaTipo,
           validita_dal: validitaTipo === 'range' ? validitaDal : null,
           validita_al: validitaTipo === 'range' ? validitaAl : null,
+          ...(requiresHealthCardExpiry ? { scadenza: tesseraScadenza } : {}),
           ...(isEventReceipt && selectedEvent ? { evento_id: selectedEvent.id, tipo_evento: eventTypeForReceipt!, importo_pagato: amount, metodo_pagamento: uploadMetodo } : {}),
           ...(isCensusReceipt ? { importo_pagato: amount, metodo_pagamento: uploadMetodo } : {})
       }
@@ -314,7 +321,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
                             <File className="w-4 h-4 text-purple-600 shrink-0" />
                             <div className="truncate">
                               <div className="font-semibold text-xs text-purple-950 truncate">{file.titolo_documento}</div>
-                              <div className="text-[10px] text-purple-600">{file.file_name}</div><div className="text-[10px] text-slate-500">{validityLabel(file)}</div>
+                              <div className="text-[10px] text-purple-600">{file.file_name}</div><div className="text-[10px] text-slate-500">{validityLabel(file)}</div>{expiryLabel(file) && <div className={`text-[10px] font-semibold ${expiryLabel(file) === "Tessera sanitaria scaduta" ? "text-rose-600" : "text-emerald-700"}`}>{expiryLabel(file)} • {new Date(file.scadenza! + "T00:00:00").toLocaleDateString("it-IT")}</div>}
                             </div>
                           </div>
 
@@ -406,7 +413,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
       </Dialog>
 
       {/* MODALE CARICAMENTO DOCUMENTO DEDICATO ALLA PERSONA */}
-      <Dialog open={isUploadOpen} onOpenChange={open => { setIsUploadOpen(open); if (!open) { setValiditaTipo('annual'); setValiditaDal(''); setValiditaAl('') } }}>
+      <Dialog open={isUploadOpen} onOpenChange={open => { setIsUploadOpen(open); if (!open) { setValiditaTipo('annual'); setValiditaDal(''); setValiditaAl(''); setTesseraScadenza('') } }}>
         <DialogContent className="sm:max-w-[480px]">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-purple-900 flex items-center gap-2">
@@ -432,6 +439,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
                   <SelectItem value="ricevuta_pagamento_ci">Ricevuta Pagamento Campo Invernale</SelectItem>
                   <SelectItem value="ricevuta_pagamento_ce">Ricevuta Pagamento Campo Estivo</SelectItem>
                   <SelectItem value="Certificato Medico">Certificato Medico / Agonistico</SelectItem>
+                  <SelectItem value="tessera_sanitaria">Tessera Sanitaria</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -444,6 +452,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
               </Select>
               {validitaTipo === 'range' && <div className="grid grid-cols-2 gap-2"><div className="space-y-1"><Label>Dal</Label><Input type="date" value={validitaDal} onChange={event => setValiditaDal(event.target.value)} /></div><div className="space-y-1"><Label>Al</Label><Input type="date" value={validitaAl} onChange={event => setValiditaAl(event.target.value)} /></div></div>}
             </div>
+            {isTesseraSanitaria && <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3"><Label className="font-semibold text-amber-950">Scadenza tessera sanitaria</Label><Input type="date" value={tesseraScadenza} onChange={event => setTesseraScadenza(event.target.value)} className="h-9 bg-white" required /><p className="text-[11px] text-amber-800">La scadenza verrà evidenziata nell’archivio quando la tessera sarà scaduta.</p></div>
 
             {(isCensusReceipt || isEventReceipt) && <div className="grid grid-cols-2 gap-3">
               {isEventReceipt && <div className="col-span-2 space-y-1"><Label>Evento</Label><Select value={uploadEventoId} onValueChange={value => setUploadEventoId(value || '')}><SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Seleziona il campo" /></SelectTrigger><SelectContent>{initialEventi.filter(event => event.tipo_evento?.toUpperCase() === eventTypeForReceipt).map(event => <SelectItem key={event.id} value={event.id}>{event.nome_evento}</SelectItem>)}</SelectContent></Select></div>}
