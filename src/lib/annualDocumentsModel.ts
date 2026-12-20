@@ -2,9 +2,9 @@ import { validWorkingYear } from '@/lib/utils/workingYear'
 
 export type AnnualDocumentKind = 'custom' | 'file'
 export type AnnualDocumentRecord = { anno_scout: string; kind: AnnualDocumentKind; id: string; dati: unknown }
-export type CustomAnnualDocument = { ragazzo_id: string; doc_id: string; titolo: string; consegnato: boolean; anno_scout?: string | null }
+export type CustomAnnualDocument = { ragazzo_id: string; doc_id: string; titolo: string; consegnato: boolean; scadenza?: string | null; validita_tipo?: DocumentValidity | null; validita_dal?: string | null; validita_al?: string | null; anno_scout?: string | null }
 export type DocumentValidity = 'annual' | 'range' | 'forever'
-export type ArchivedAnnualDocument = { id: string; ragazzo_id: string; ragazzo_nome: string; titolo_documento: string; tipo_documento: string; file_name: string; file_url: string; mime_type: string; created_at: string; anno_scout?: string | null; validita_tipo?: DocumentValidity; validita_dal?: string | null; validita_al?: string | null; evento_id?: string | null; tipo_evento?: 'CI' | 'CE' | null; importo_pagato?: number | null; metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta' | null; scadenza?: string | null }
+export type ArchivedAnnualDocument = { id: string; ragazzo_id: string; ragazzo_nome: string; titolo_documento: string; tipo_documento: string; file_name: string; file_url: string; mime_type: string; created_at: string; anno_scout?: string | null; validita_tipo?: DocumentValidity | null; validita_dal?: string | null; validita_al?: string | null; evento_id?: string | null; tipo_evento?: 'CI' | 'CE' | null; importo_pagato?: number | null; metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta' | null; scadenza?: string | null }
 export type AnnualDocuments = { customDocs: CustomAnnualDocument[]; archivedFiles: ArchivedAnnualDocument[]; legacyCustomDocs: CustomAnnualDocument[]; legacyFiles: ArchivedAnnualDocument[]; legacyUnrecognized: number }
 export class AnnualDocumentInputError extends Error {}
 const uuid = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i
@@ -66,7 +66,17 @@ export function parseAnnualDocument(input: unknown) {
   const id = documentId(kind === 'custom' ? item.doc_id : item.id)
   if (kind === 'custom') {
     if (typeof item.consegnato !== 'boolean') throw new AnnualDocumentInputError('Stato del documento non valido')
-    return { year, kind, id, boyId: item.ragazzo_id, fileUrl: null, data: { ragazzo_id: item.ragazzo_id, doc_id: id, titolo: text(item.titolo, 'Titolo'), consegnato: item.consegnato, anno_scout: year } }
+    const isoDate = /^\d{4}-\d{2}-\d{2}$/
+    const validDate = (value: string) => isoDate.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00.000Z`)) && new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value
+    const scadenza = item.scadenza == null || item.scadenza === '' ? null : text(item.scadenza, 'Scadenza', 10)
+    if (scadenza && !validDate(scadenza)) throw new AnnualDocumentInputError('Inserisci una data di scadenza valida')
+    const validitaTipo = item.validita_tipo == null ? null : item.validita_tipo
+    if (validitaTipo !== null && validitaTipo !== 'annual' && validitaTipo !== 'range' && validitaTipo !== 'forever') throw new AnnualDocumentInputError('Validità documento non valida')
+    const validitaDal = item.validita_dal == null || item.validita_dal === '' ? null : text(item.validita_dal, 'Data inizio validità', 10)
+    const validitaAl = item.validita_al == null || item.validita_al === '' ? null : text(item.validita_al, 'Data fine validità', 10)
+    if (validitaTipo === 'range' && (!validitaDal || !validitaAl || !validDate(validitaDal) || !validDate(validitaAl) || validitaDal > validitaAl)) throw new AnnualDocumentInputError('Inserisci un intervallo di validità corretto')
+    if (validitaTipo !== 'range' && (validitaDal || validitaAl)) throw new AnnualDocumentInputError('Le date sono ammesse solo per la validità dal/al')
+    return { year, kind, id, boyId: item.ragazzo_id, fileUrl: null, data: { ragazzo_id: item.ragazzo_id, doc_id: id, titolo: text(item.titolo, 'Titolo'), consegnato: item.consegnato, ...(scadenza ? { scadenza } : {}), ...(validitaTipo ? { validita_tipo: validitaTipo, validita_dal: validitaDal, validita_al: validitaAl } : {}), anno_scout: year } }
   }
   if (typeof item.file_url !== 'string') throw new AnnualDocumentInputError('File non valido')
   const match = item.file_url.match(/^data:(application\/pdf|image\/(?:png|jpeg|webp|gif|heic|heif));base64,([A-Za-z0-9+/]+={0,2})$/)
@@ -79,8 +89,8 @@ export function parseAnnualDocument(input: unknown) {
   const tipoEvento = item.tipo_evento == null ? null : item.tipo_evento
   if (tipoEvento !== null && tipoEvento !== 'CI' && tipoEvento !== 'CE') throw new AnnualDocumentInputError('Tipo campo non valido')
   if ((tipoDocumento === 'ricevuta_pagamento_ci' || tipoDocumento === 'ricevuta_pagamento_ce') && (!eventoId || tipoEvento !== (tipoDocumento.endsWith('_ci') ? 'CI' : 'CE'))) throw new AnnualDocumentInputError('Seleziona l’evento corretto per la ricevuta del campo')
-  const validitaTipo = item.validita_tipo == null ? 'annual' : item.validita_tipo
-  if (validitaTipo !== 'annual' && validitaTipo !== 'range' && validitaTipo !== 'forever') throw new AnnualDocumentInputError('Validità documento non valida')
+  const validitaTipo = item.validita_tipo === null ? null : item.validita_tipo == null ? 'annual' : item.validita_tipo
+  if (validitaTipo !== null && validitaTipo !== 'annual' && validitaTipo !== 'range' && validitaTipo !== 'forever') throw new AnnualDocumentInputError('Validità documento non valida')
   const validitaDal = item.validita_dal == null || item.validita_dal === '' ? null : text(item.validita_dal, 'Data inizio validità', 10)
   const validitaAl = item.validita_al == null || item.validita_al === '' ? null : text(item.validita_al, 'Data fine validità', 10)
   const isoDate = /^\d{4}-\d{2}-\d{2}$/

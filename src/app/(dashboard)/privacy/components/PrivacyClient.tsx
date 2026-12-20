@@ -48,13 +48,17 @@ type Ragazzo = Database['public']['Tables']['ragazzi']['Row']
 type RagazzoUpdate = Database['public']['Tables']['ragazzi']['Update']
 type PrivacyField = 'foglio_privacy_firmato' | 'partecipazione_ci' | 'scheda_medica_ci' | 'partecipazione_ce' | 'scheda_medica_ce' | 'quota_censimento' | 'ricevuta_censimento'
 
-type DocumentCategory = { key: string; label: string; system: boolean; active: boolean; deleted?: boolean }
+type DocumentCategory = { key: string; label: string; system: boolean; active: boolean; deleted?: boolean; gestisciScadenza?: boolean; gestisciValidita?: boolean }
 
 interface CustomDocPerRagazzo {
   ragazzo_id: string
   doc_id: string
   titolo: string
   consegnato: boolean
+  scadenza?: string | null
+  validita_tipo?: 'annual' | 'range' | 'forever' | null
+  validita_dal?: string | null
+  validita_al?: string | null
 }
 
 interface ArchivedDocumentFile {
@@ -67,7 +71,7 @@ interface ArchivedDocumentFile {
   file_url: string
   mime_type: string
   created_at: string
-  validita_tipo?: 'annual' | 'range' | 'forever'
+  validita_tipo?: 'annual' | 'range' | 'forever' | null
   validita_dal?: string | null
   validita_al?: string | null
   importo_pagato?: number | null
@@ -110,7 +114,10 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const [isScanning, setIsScanning] = useState(false)
   const [scanResult, setScanResult] = useState<any>(null)
   const [selectedCategory, setSelectedCategory] = useState<string>('foglio_privacy_firmato')
-  const isTesseraSanitaria = /tessera[ _-]*sanitaria/i.test(`${selectedCategory} ${categories.find(category => category.key === selectedCategory)?.label || ''}`)
+  const selectedCategoryConfig = categories.find(category => category.key === selectedCategory)
+  const isTesseraSanitaria = /tessera[ _-]*sanitaria/i.test(`${selectedCategory} ${selectedCategoryConfig?.label || ''}`)
+  const categoryUsesExpiry = selectedCategoryConfig?.gestisciScadenza === true || isTesseraSanitaria
+  const categoryUsesValidity = selectedCategoryConfig?.gestisciValidita === true
   const [shouldUpdateAnagrafica, setShouldUpdateAnagrafica] = useState<boolean>(true)
   const [scannedFileObj, setScannedFileObj] = useState<File | null>(null)
   const [censusReceiptAmount, setCensusReceiptAmount] = useState('')
@@ -166,7 +173,9 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     if (categories.some(category => category.label.toLowerCase() === label.toLowerCase())) { toast.error('Questa categoria esiste già'); return }
     const key = 'custom_' + base
     if (categories.some(category => category.key === key)) { toast.error('Esiste già una categoria con questo nome'); return }
-    await persistCategories([...categories.filter(item => !item.deleted), { key, label, system: false, active: true, deleted: false }])
+    const gestisciScadenza = window.confirm(`La categoria “${label}” deve prevedere una SCADENZA?\\nOK = sì · Annulla = no`)
+    const gestisciValidita = window.confirm(`La categoria “${label}” deve prevedere un PERIODO DI VALIDITÀ (annuale, dal/al o per sempre)?\\nOK = sì · Annulla = no`)
+    await persistCategories([...categories.filter(item => !item.deleted), { key, label, system: false, active: true, deleted: false, gestisciScadenza, gestisciValidita }])
     setNewCategoryLabel('')
   }
   const toggleDocumentCategory = (key: string) => {
@@ -188,6 +197,13 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     if (!confirm(`Eliminare la categoria “${category.label}”? I file già archiviati non verranno cancellati.`)) return
     const next = category.system ? categories.map(item => item.key === key ? { ...item, deleted: true, active: false } : item) : categories.filter(item => item.key !== key)
     void persistCategories(next)
+  }
+  const configureDocumentCategory = (key: string) => {
+    const category = categories.find(item => item.key === key)
+    if (!category) return
+    const gestisciScadenza = window.confirm(`Categoria “${category.label}”: gestire la SCADENZA?\\nAttuale: ${category.gestisciScadenza ? 'Sì' : 'No'}\\nOK = sì · Annulla = no`)
+    const gestisciValidita = window.confirm(`Categoria “${category.label}”: gestire il PERIODO DI VALIDITÀ?\\nAttuale: ${category.gestisciValidita ? 'Sì' : 'No'}\\nOK = sì · Annulla = no`)
+    void persistCategories(categories.map(item => item.key === key ? { ...item, gestisciScadenza, gestisciValidita } : item))
   }
   const restoreDocumentCategory = (key: string) => void persistCategories(categories.map(item => item.key === key ? { ...item, deleted: false, active: true } : item))
   const moveDocumentCategory = (key: string, direction: -1 | 1) => {
@@ -335,7 +351,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     }
   }
 
-  const autoArchiveScannedFile = async (ragazzoId: string, ragazzoNome: string, tipoDocLabel: string, extra: { importo_pagato?: number; metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta'; validita_tipo?: 'annual' | 'range' | 'forever'; validita_dal?: string | null; validita_al?: string | null; scadenza?: string | null } = {}) => {
+  const autoArchiveScannedFile = async (ragazzoId: string, ragazzoNome: string, tipoDocLabel: string, extra: { importo_pagato?: number; metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta'; validita_tipo?: 'annual' | 'range' | 'forever' | null; validita_dal?: string | null; validita_al?: string | null; scadenza?: string | null } = {}) => {
     if (!scannedFileObj) return
     if (!scannedFileObj.size || scannedFileObj.size > 3 * 1024 * 1024) throw new Error('Il documento deve avere una dimensione massima di 3 MB')
     const base64Url = await new Promise<string>((resolve, reject) => {
@@ -360,7 +376,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
 
     const updatePayload: RagazzoUpdate = {}
     const censusAmount = Number(censusReceiptAmount)
-    if (isTesseraSanitaria && !tesseraScadenza) { toast.error('Inserisci la data di scadenza della tessera sanitaria'); return }
+    if (categoryUsesExpiry && !tesseraScadenza) { toast.error('Inserisci la data di scadenza richiesta per questa categoria'); return }
     if (selectedCategory === 'ricevuta_censimento' && (!censusReceiptAmount.trim() || !Number.isFinite(censusAmount) || censusAmount < 0)) { toast.error('Inserisci l’importo effettivamente pagato per il censimento'); return }
     if (selectedCategory === 'ricevuta_censimento') { updatePayload.quota_censimento = true; updatePayload.importo_censimento = censusAmount; updatePayload.ricevuta_censimento = true }
 
@@ -383,10 +399,10 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     }
 
     try {
-      await autoArchiveScannedFile(scout.id, `${scout.nome} ${scout.cognome}`, getCategoryLabel(selectedCategory), { ...(selectedCategory === 'ricevuta_censimento' ? { importo_pagato: censusAmount, metodo_pagamento: censusReceiptMethod } : {}), validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null, ...(isTesseraSanitaria ? { scadenza: tesseraScadenza } : {}) })
+      await autoArchiveScannedFile(scout.id, `${scout.nome} ${scout.cognome}`, getCategoryLabel(selectedCategory), { ...(selectedCategory === 'ricevuta_censimento' ? { importo_pagato: censusAmount, metodo_pagamento: censusReceiptMethod } : {}), validita_tipo: categoryUsesValidity ? validitaTipo : null, validita_dal: categoryUsesValidity && validitaTipo === 'range' ? validitaDal : null, validita_al: categoryUsesValidity && validitaTipo === 'range' ? validitaAl : null, ...(categoryUsesExpiry ? { scadenza: tesseraScadenza } : {}) })
       if (!['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce', 'ricevuta_censimento', 'ricevuta_pagamento_ci', 'ricevuta_pagamento_ce', 'Certificato Medico'].includes(selectedCategory)) {
         const categoryDocId = `category_${selectedCategory}_${scout.id}`
-        await saveCustomDocToDb({ ragazzo_id: scout.id, doc_id: categoryDocId, titolo: getCategoryLabel(selectedCategory), consegnato: true })
+        await saveCustomDocToDb({ ragazzo_id: scout.id, doc_id: categoryDocId, titolo: getCategoryLabel(selectedCategory), consegnato: true, ...(categoryUsesExpiry ? { scadenza: tesseraScadenza } : {}), ...(categoryUsesValidity ? { validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null } : {}) })
       }
       if (Object.keys(updatePayload).length > 0) {
         const { error } = await annualBoyUpdate(scout.id, updatePayload, currentYear, selectedCategory === 'ricevuta_censimento' ? { method: censusReceiptMethod } : undefined)
@@ -408,7 +424,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const handleConfirmNewScoutFromOcr = async () => {
     if (!scanResult || !scanResult.extracted) return
     if (selectedCategory === 'ricevuta_censimento') { toast.error('Prima crea il ragazzo, poi registra il censimento dalla sezione Censimento con la relativa ricevuta'); return }
-    if (isTesseraSanitaria && !tesseraScadenza) { toast.error('Inserisci la data di scadenza della tessera sanitaria'); return }
+    if (categoryUsesExpiry && !tesseraScadenza) { toast.error('Inserisci la data di scadenza richiesta per questa categoria'); return }
     const ext = scanResult.extracted
 
     try {
@@ -430,9 +446,9 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       const { data, error } = await annualBoyCreate(newRagazzoPayload, currentYear)
       if (error) throw error
 
-      await autoArchiveScannedFile(data.id, `${data.nome} ${data.cognome}`, getCategoryLabel(selectedCategory), { validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null, ...(isTesseraSanitaria ? { scadenza: tesseraScadenza } : {}) })
+      await autoArchiveScannedFile(data.id, `${data.nome} ${data.cognome}`, getCategoryLabel(selectedCategory), { ...(categoryUsesValidity ? { validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null } : {}), ...(categoryUsesExpiry ? { scadenza: tesseraScadenza } : {}) })
       const isSystemField = ['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce'].includes(selectedCategory)
-      if (!isSystemField && categories.some(category => category.key === selectedCategory && !category.deleted)) await saveCustomDocToDb({ ragazzo_id: data.id, doc_id: `category_${selectedCategory}_${data.id}`, titolo: getCategoryLabel(selectedCategory), consegnato: true })
+      if (!isSystemField && categories.some(category => category.key === selectedCategory && !category.deleted)) await saveCustomDocToDb({ ragazzo_id: data.id, doc_id: `category_${selectedCategory}_${data.id}`, titolo: getCategoryLabel(selectedCategory), consegnato: true, ...(categoryUsesExpiry ? { scadenza: tesseraScadenza } : {}), ...(categoryUsesValidity ? { validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null } : {}) })
       const { data: updated, error: updateError } = isSystemField ? await annualBoyUpdate(data.id, { [selectedCategory]: true }, currentYear) : { data, error: null }
       if (updateError) throw updateError
 
@@ -538,11 +554,42 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     if (systemFields.includes(category.key as PrivacyField)) return <td key={category.key} className="p-0">{renderCell(r, category.key as PrivacyField)}</td>
     const files = archivedFiles.filter(file => file.ragazzo_id === r.id && file.tipo_documento === category.key)
     const statusId = `category_${category.key}_${r.id}`
-    const status = customDocs.find(doc => doc.doc_id === statusId)?.consegnato ?? false
+    const savedStatus = customDocs.find(doc => doc.doc_id === statusId)
+    const metadataSource = { ...files[0], ...savedStatus }
+    const status = savedStatus?.consegnato ?? files.length > 0
+    const validityLabel = metadataSource?.validita_tipo === 'forever' ? 'Per sempre' : metadataSource?.validita_tipo === 'range' ? `Dal ${metadataSource.validita_dal || '?'} al ${metadataSource.validita_al || '?'}` : metadataSource?.validita_tipo === 'annual' ? 'Anno scout' : ''
+    const metadataLabel = [metadataSource?.scadenza ? `Scad. ${new Date(`${metadataSource.scadenza}T00:00:00`).toLocaleDateString('it-IT')}` : '', validityLabel].filter(Boolean).join(' · ')
     return <td key={category.key} className="p-0"><button type="button" onClick={async () => {
-      try { await saveCustomDocToDb({ ragazzo_id: r.id, doc_id: statusId, titolo: category.label, consegnato: !status }) }
-      catch { toast.error(`Impossibile aggiornare ${category.label} per ${r.nome}`) }
-    }} className={cn('w-full min-h-[44px] flex flex-col items-center justify-center border-r border-slate-100', status ? (files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700') : 'bg-rose-50/60 text-rose-400')} title={status ? 'Segnato consegnato; clicca per modificare' : 'Segna come consegnato, anche senza allegare un file'}>{status ? <><Check className="h-5 w-5"/><span className="text-[9px]">{files.length ? `${files.length} file` : 'No file'}</span></> : <X className="h-4 w-4"/>}</button></td>
+      try {
+        const consegnato = !status
+        let scadenza = savedStatus?.scadenza || null
+        let validita_tipo = savedStatus?.validita_tipo || undefined
+        let validita_dal = savedStatus?.validita_dal || null
+        let validita_al = savedStatus?.validita_al || null
+        if (consegnato && category.gestisciScadenza) {
+          const entered = window.prompt(`Scadenza per ${category.label} (AAAA-MM-GG)`, scadenza || '')
+          if (entered === null) return
+          scadenza = entered.trim() || null
+          if (!scadenza) { toast.error('Inserisci la scadenza richiesta per questa categoria'); return }
+          const parsedExpiry = new Date(`${scadenza}T00:00:00`)
+          if (Number.isNaN(parsedExpiry.getTime()) || parsedExpiry.toISOString().slice(0, 10) !== scadenza) { toast.error('Inserisci una data di scadenza valida'); return }
+        }
+        if (consegnato && category.gestisciValidita) {
+          const choice = window.prompt(`Validità per ${category.label}: annual = anno scout, range = dal/al, forever = per sempre`, validita_tipo || 'annual')
+          if (choice === null) return
+          if (!['annual', 'range', 'forever'].includes(choice)) { toast.error('Scegli annual, range oppure forever'); return }
+          validita_tipo = choice as 'annual' | 'range' | 'forever'
+          validita_dal = null; validita_al = null
+          if (validita_tipo === 'range') {
+            validita_dal = window.prompt('Valido dal (AAAA-MM-GG)', validita_dal || '')
+            if (validita_dal === null) return
+            validita_al = window.prompt('Valido al (AAAA-MM-GG)', validita_al || '')
+            if (validita_al === null) return
+          }
+        }
+        await saveCustomDocToDb({ ragazzo_id: r.id, doc_id: statusId, titolo: category.label, consegnato, ...(category.gestisciScadenza ? { scadenza } : {}), ...(category.gestisciValidita ? { validita_tipo, validita_dal, validita_al } : {}) })
+      } catch { toast.error(`Impossibile aggiornare ${category.label} per ${r.nome}`) }
+    }} className={cn('w-full min-h-[44px] flex flex-col items-center justify-center border-r border-slate-100', status ? (files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700') : 'bg-rose-50/60 text-rose-400')} title={status ? 'Segnato consegnato; clicca per modificare' : 'Segna come consegnato, anche senza allegare un file'}>{status ? <><Check className="h-5 w-5"/><span className="text-[9px]">{files.length ? `${files.length} file` : 'No file'}</span>{metadataLabel && <span className="text-[9px] leading-tight text-center px-1">{metadataLabel}</span>}</> : <X className="h-4 w-4"/>}</button></td>
   }
 
   const renderEventReceiptCell = (r: Ragazzo, tipoEvento: 'CI' | 'CE') => {
@@ -796,7 +843,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
           <div className="space-y-2">{categories.map((category, index) => <div key={category.key} className={cn("flex items-center justify-between gap-3 rounded-lg border p-3", category.deleted && "opacity-60 bg-slate-50")}>
             <div className="min-w-0 flex-1"><div className="font-medium text-sm">{category.label}</div><div className="text-xs text-slate-500">{category.system ? 'Categoria standard' : 'Categoria personalizzata'} · {category.deleted ? 'Eliminata' : category.active ? 'Attiva' : 'Disattivata'}</div></div>
             <div className="flex items-center gap-1 shrink-0">
-              {!category.deleted && <><Button size="icon" variant="outline" title="Sposta su" disabled={categoriesLoading || index === 0} onClick={() => moveDocumentCategory(category.key, -1)}>↑</Button><Button size="icon" variant="outline" title="Sposta giù" disabled={categoriesLoading || index === categories.filter(item => !item.deleted).length - 1} onClick={() => moveDocumentCategory(category.key, 1)}>↓</Button><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => renameDocumentCategory(category.key)}>Rinomina</Button><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => toggleDocumentCategory(category.key)}>{category.active ? 'Disattiva' : 'Attiva'}</Button><Button size="icon" variant="ghost" className="text-rose-600" disabled={categoriesLoading} title="Elimina categoria" onClick={() => removeDocumentCategory(category.key)}><Trash2 className="w-4 h-4"/></Button></>}
+              {!category.deleted && <><Button size="icon" variant="outline" title="Sposta su" disabled={categoriesLoading || index === 0} onClick={() => moveDocumentCategory(category.key, -1)}>↑</Button><Button size="icon" variant="outline" title="Sposta giù" disabled={categoriesLoading || index === categories.filter(item => !item.deleted).length - 1} onClick={() => moveDocumentCategory(category.key, 1)}>↓</Button><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => renameDocumentCategory(category.key)}>Rinomina</Button><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => configureDocumentCategory(category.key)}>Scadenze</Button><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => toggleDocumentCategory(category.key)}>{category.active ? 'Disattiva' : 'Attiva'}</Button><Button size="icon" variant="ghost" className="text-rose-600" disabled={categoriesLoading} title="Elimina categoria" onClick={() => removeDocumentCategory(category.key)}><Trash2 className="w-4 h-4"/></Button></>}
               {category.deleted && <Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => restoreDocumentCategory(category.key)}>Ripristina</Button>}
             </div></div>)}</div>
           <DialogFooter><Button variant="outline" onClick={() => setIsCategoriesOpen(false)}>Chiudi</Button></DialogFooter>
@@ -840,15 +887,16 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
               )}
             </div>
 
-            <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+            {categoryUsesValidity && <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
               <Label className="font-semibold text-xs">Validità del documento</Label>
               <Select value={validitaTipo} onValueChange={value => setValiditaTipo((value || 'annual') as 'annual' | 'range' | 'forever')}>
                 <SelectTrigger className="h-9 bg-white"><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="annual">Valido per l’anno scout</SelectItem><SelectItem value="range">Valido dal… al…</SelectItem><SelectItem value="forever">Valido per sempre</SelectItem></SelectContent>
               </Select>
               {validitaTipo === 'range' && <div className="grid grid-cols-2 gap-2"><div className="space-y-1"><Label>Dal</Label><Input type="date" value={validitaDal} onChange={event => setValiditaDal(event.target.value)} /></div><div className="space-y-1"><Label>Al</Label><Input type="date" value={validitaAl} onChange={event => setValiditaAl(event.target.value)} /></div></div>}
-              <p className="text-[11px] text-slate-500">Imposta la validità prima di completare il caricamento. Per la Tessera Sanitaria inserirai anche la sua scadenza dopo l’analisi, scegliendo la categoria.</p>
-            </div>
+              <p className="text-[11px] text-slate-500">La validità viene richiesta perché prevista dalla configurazione di questa categoria.</p>
+            </div>}
+            {categoryUsesExpiry && !isTesseraSanitaria && <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3"><Label>Data di scadenza</Label><Input type="date" value={tesseraScadenza} onChange={event => setTesseraScadenza(event.target.value)} className="h-9 bg-white" /></div>}
 
             {/* DOPO L'ANALISI: SELEZIONE CATEGORIA + SPECCHIETTO ANAGRAFICA */}
             {scanResult && scanResult.extracted && (
@@ -965,7 +1013,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                         </div>
                         {af.scadenza && <Badge variant="outline" className={`text-[10px] ${new Date(af.scadenza + 'T00:00:00').getTime() < new Date(new Date().toDateString()).getTime() ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-emerald-300 bg-emerald-50 text-emerald-700'}`}>{new Date(af.scadenza + 'T00:00:00').getTime() < new Date(new Date().toDateString()).getTime() ? 'Scaduta' : 'Valida'} • {new Date(af.scadenza + 'T00:00:00').toLocaleDateString('it-IT')}</Badge>}
                         <div className="text-[11px] text-slate-500">
-                          {af.ragazzo_nome} • {af.file_name} • {new Date(af.created_at).toLocaleDateString()} • {af.validita_tipo === 'forever' ? 'Per sempre' : af.validita_tipo === 'range' ? `Dal ${af.validita_dal || '?'} al ${af.validita_al || '?'}` : 'Anno scout'}
+                          {af.ragazzo_nome} • {af.file_name} • {new Date(af.created_at).toLocaleDateString()} • {af.validita_tipo === 'forever' ? 'Per sempre' : af.validita_tipo === 'range' ? `Dal ${af.validita_dal || '?'} al ${af.validita_al || '?'}` : af.validita_tipo === 'annual' ? 'Anno scout' : ''}
                         </div>
                       </div>
 
