@@ -211,11 +211,11 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
   }
 
   const handleDeleteLegacyFile = async (fileId: string) => {
-    if (!confirm('Eliminare definitivamente questo documento precedente senza anno?')) return
+    if (!confirm('Spostare questo documento precedente nel cestino? Potrai recuperarlo da Impostazioni > Cestino documenti.')) return
     try {
       await deleteAnnualDocument('legacy', 'file', fileId)
       setLegacyFiles(previous => previous.filter(file => file.id !== fileId))
-      toast.success('Documento precedente eliminato')
+      toast.success('Documento precedente spostato nel cestino')
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Documento precedente non eliminato') }
   }
 
