@@ -468,6 +468,8 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   }
 
   const getCategoryLabel = (catKey: string) => {
+    const configured = categories.find(category => category.key === catKey)
+    if (configured?.label) return configured.label
     switch (catKey) {
       case 'foglio_privacy_firmato': return 'Modulo Privacy AGESCI'
       case 'partecipazione_ci': return 'Autorizzazione Campo Invernale'
@@ -848,7 +850,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                       <SelectValue placeholder="Seleziona Categoria Documento" />
                     </SelectTrigger>
                     <SelectContent>
-                      {categories.filter(category => category.active && category.key !== 'ricevuta_pagamento_ci' && category.key !== 'ricevuta_pagamento_ce').map(category => <SelectItem key={category.key} value={category.key}>{category.label}</SelectItem>)}
+                      {categories.filter(category => category.active && !category.deleted && category.key !== 'ricevuta_pagamento_ci' && category.key !== 'ricevuta_pagamento_ce').map(category => <SelectItem key={category.key} value={category.key}>{category.label}</SelectItem>)}
                       <SelectItem value="Certificato Medico">Certificato Medico / Altro Documento</SelectItem>
                     </SelectContent>
                   </Select>
