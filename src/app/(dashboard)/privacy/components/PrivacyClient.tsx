@@ -803,7 +803,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isAiUploadOpen} onOpenChange={open => { setIsAiUploadOpen(open); if (!open) { setValiditaTipo('annual'); setValiditaDal(''); setValiditaAl('') } }}>
+      <Dialog open={isAiUploadOpen} onOpenChange={open => { setIsAiUploadOpen(open); if (!open) { setValiditaTipo('annual'); setValiditaDal(''); setValiditaAl(''); setTesseraScadenza('') } }}>
         <DialogContent className="sm:max-w-[620px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg text-purple-900">
@@ -840,19 +840,19 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
               )}
             </div>
 
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+              <Label className="font-semibold text-xs">Validità del documento</Label>
+              <Select value={validitaTipo} onValueChange={value => setValiditaTipo((value || 'annual') as 'annual' | 'range' | 'forever')}>
+                <SelectTrigger className="h-9 bg-white"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="annual">Valido per l’anno scout</SelectItem><SelectItem value="range">Valido dal… al…</SelectItem><SelectItem value="forever">Valido per sempre</SelectItem></SelectContent>
+              </Select>
+              {validitaTipo === 'range' && <div className="grid grid-cols-2 gap-2"><div className="space-y-1"><Label>Dal</Label><Input type="date" value={validitaDal} onChange={event => setValiditaDal(event.target.value)} /></div><div className="space-y-1"><Label>Al</Label><Input type="date" value={validitaAl} onChange={event => setValiditaAl(event.target.value)} /></div></div>}
+              <p className="text-[11px] text-slate-500">Imposta la validità prima di completare il caricamento. Per la Tessera Sanitaria inserirai anche la sua scadenza dopo l’analisi, scegliendo la categoria.</p>
+            </div>
+
             {/* DOPO L'ANALISI: SELEZIONE CATEGORIA + SPECCHIETTO ANAGRAFICA */}
             {scanResult && scanResult.extracted && (
               <div className="space-y-4 pt-2">
-                {/* VALIDITÀ DEL DOCUMENTO */}
-                <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
-                  <Label className="font-semibold text-xs">Validità del documento</Label>
-                  <Select value={validitaTipo} onValueChange={value => setValiditaTipo((value || 'annual') as 'annual' | 'range' | 'forever')}>
-                    <SelectTrigger className="h-9 bg-white"><SelectValue /></SelectTrigger>
-                    <SelectContent><SelectItem value="annual">Valido per l’anno scout</SelectItem><SelectItem value="range">Valido dal… al…</SelectItem><SelectItem value="forever">Valido per sempre</SelectItem></SelectContent>
-                  </Select>
-                  {validitaTipo === 'range' && <div className="grid grid-cols-2 gap-2"><div className="space-y-1"><Label>Dal</Label><Input type="date" value={validitaDal} onChange={event => setValiditaDal(event.target.value)} /></div><div className="space-y-1"><Label>Al</Label><Input type="date" value={validitaAl} onChange={event => setValiditaAl(event.target.value)} /></div></div>}
-                </div>
-
                 {/* TENDINA SELEZIONE CATEGORIA DOCUMENTO */}
                 <div className="space-y-1.5 bg-purple-50 p-3.5 rounded-xl border border-purple-200">
                   <Label className="font-bold text-purple-950 flex items-center gap-1.5 text-xs">
