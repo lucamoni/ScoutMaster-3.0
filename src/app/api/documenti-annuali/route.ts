@@ -21,6 +21,7 @@ export async function GET(request: Request) {
     await requireAuthenticatedUser()
     const params = new URL(request.url).searchParams
     if (params.get('trash') === '1') {
+      await requireRole(['admin'])
       const { data, error } = await createAdminClient().from('documenti_annuali')
         .select('anno_scout,id,dati,deleted_at')
         .not('deleted_at', 'is', null)
@@ -122,6 +123,7 @@ export async function PATCH(request: Request) {
     sameOrigin(request)
     const body = await input(request)
     if (body?.action !== 'restore') throw new AnnualDocumentInputError('Operazione cestino non valida')
+    await requireRole(['admin'])
     const year = documentYear(body?.year, true)
     const id = documentId(body?.id)
     const db = createAdminClient()
