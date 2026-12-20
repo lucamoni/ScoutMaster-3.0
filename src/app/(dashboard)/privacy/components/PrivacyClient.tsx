@@ -315,15 +315,6 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     catch { toast.error('Stato del documento non salvato') }
   }
 
-  const deleteCustomDoc = async (docId: string) => {
-    if (!confirm('Eliminare questo documento personalizzato?')) return
-    try {
-      await deleteAnnualDocument(currentYear, 'custom', docId)
-      setCustomDocs(previous => previous.filter(doc => doc.doc_id !== docId))
-      toast.success('Documento personalizzato rimosso')
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'Documento non eliminato. Riprova.') }
-  }
-
   const handleDeleteArchivedFile = async (fileId: string) => {
     if (!confirm('Spostare questo file nel cestino? Potrai recuperarlo da Impostazioni > Cestino documenti.')) return
     try {
