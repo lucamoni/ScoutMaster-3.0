@@ -146,7 +146,7 @@ export async function PATCH(request: Request) {
         })
         for (const row of matches) {
           const custom = row.dati && typeof row.dati === 'object' && !Array.isArray(row.dati) ? row.dati as Record<string, unknown> : {}
-          const { error: saveError } = await db.from('documenti_annuali').upsert({ anno_scout: year, kind: 'custom', id: row.id, dati: { ...custom, consegnato: true }, updated_at: new Date().toISOString() }, { onConflict: 'anno_scout,kind,id' })
+          const { error: saveError } = await db.from('documenti_annuali').upsert({ anno_scout: year, kind: 'custom', id: row.id, dati: { ...custom, consegnato: true } as import('@/types/database.types').Json, updated_at: new Date().toISOString() }, { onConflict: 'anno_scout,kind,id' })
           if (saveError) throw saveError
         }
       }
