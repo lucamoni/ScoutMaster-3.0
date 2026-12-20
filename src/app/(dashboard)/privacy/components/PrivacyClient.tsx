@@ -257,7 +257,13 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       }
       await saveCustomDocToDb({ ragazzo_id: ragazzo.id, doc_id: `category_${category.key}_${ragazzo.id}`, titolo: category.label, consegnato: statusConsegna, scadenza: needsExpiry && statusConsegna ? statusExpiry : null, ...(needsValidity ? { validita_tipo: statusConsegna ? statusValidityType : null, validita_dal: statusConsegna && statusValidityType === 'range' ? statusValidityFrom : null, validita_al: statusConsegna && statusValidityType === 'range' ? statusValidityTo : null } : {}) })
       setStatusEditor(null)
-    } catch { toast.error(`Impossibile aggiornare ${category.label} per ${ragazzo.nome}`) }
+    } catch {
+      if (!statusConsegna) {
+        const linked = archivedFiles.filter(file => file.ragazzo_id === ragazzo.id && file.tipo_documento === category.key)
+        if (linked.length) await restoreArchivedFilesFromTrash(linked)
+      }
+      toast.error(`Impossibile aggiornare ${category.label} per ${ragazzo.nome}`)
+    }
   }
   const restoreDocumentCategory = (key: string) => void persistCategories(categories.map(item => item.key === key ? { ...item, deleted: false, active: true } : item))
   const moveDocumentCategory = (key: string, direction: -1 | 1) => {
@@ -347,19 +353,32 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Documento precedente non eliminato') }
   }
 
+  const restoreArchivedFilesFromTrash = async (files: ArchivedDocumentFile[]) => {
+    const restored: ArchivedDocumentFile[] = []
+    for (const file of files) {
+      try {
+        const response = await fetch('/api/documenti-annuali', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'restore', year: currentYear, id: file.id }) })
+        if (response.ok) restored.push(file)
+      } catch { /* keep the file in the trash if restoration fails */ }
+    }
+    if (restored.length) setArchivedFiles(previous => [...restored, ...previous.filter(file => !restored.some(item => item.id === file.id))])
+    if (restored.length !== files.length) toast.warning('Alcuni file restano nel cestino: puoi recuperarli da Impostazioni.')
+  }
+
   const moveArchivedFilesToTrash = async (files: ArchivedDocumentFile[], label: string) => {
     if (!files.length) return true
     if (!confirm(`Vuoi spostare nel cestino il file collegato a "${label}"? Potrai recuperarlo da Impostazioni > Cestino documenti.`)) return false
-    try {
-      for (const file of files) await deleteAnnualDocument(currentYear, 'file', file.id)
-      const ids = new Set(files.map(file => file.id))
-      setArchivedFiles(previous => previous.filter(file => !ids.has(file.id)))
-      toast.success('File spostato nel cestino. Potrai recuperarlo dalle Impostazioni.')
-      return true
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Impossibile spostare il file nel cestino')
+    const results = await Promise.allSettled(files.map(file => deleteAnnualDocument(currentYear, 'file', file.id)))
+    const moved = files.filter((_, index) => results[index].status === 'fulfilled')
+    if (moved.length !== files.length) {
+      if (moved.length) await restoreArchivedFilesFromTrash(moved)
+      toast.error('Non è stato possibile spostare tutti i file nel cestino. La spunta non è stata modificata.')
       return false
     }
+    const ids = new Set(files.map(file => file.id))
+    setArchivedFiles(previous => previous.filter(file => !ids.has(file.id)))
+    toast.success('File spostato nel cestino. Potrai recuperarlo dalle Impostazioni.')
+    return true
   }
 
   const toggleStatus = async (
@@ -378,6 +397,8 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     const { error } = await annualBoyUpdate(id, { [field]: newValue } as Database['public']['Tables']['ragazzi']['Update'], currentYear)
     if (error) {
       setRagazzi(prev => prev.map(r => r.id === id ? { ...r, [field]: currentValue } : r))
+      const linked = archivedFiles.filter(file => file.ragazzo_id === id && file.tipo_documento === field)
+      if (!newValue && linked.length) await restoreArchivedFilesFromTrash(linked)
       toast.error('Impossibile salvare lo stato del documento')
     }
   }
