@@ -80,6 +80,9 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(false)
   const [newCategoryLabel, setNewCategoryLabel] = useState('')
   const [categoriesLoading, setCategoriesLoading] = useState(false)
+  const [editingCategoryKey, setEditingCategoryKey] = useState<string | null>(null)
+  const [editingCategoryLabel, setEditingCategoryLabel] = useState('')
+  const [draggedCategoryKey, setDraggedCategoryKey] = useState<string | null>(null)
 
   // Documenti personalizzati per singolo ragazzo
   const [customDocs, setCustomDocs] = useState<CustomDocPerRagazzo[]>([])
@@ -165,11 +168,30 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     if (!category) return
     void persistCategories(categories.map(item => item.key === key ? { ...item, active: !item.active } : item))
   }
+  const renameDocumentCategory = (key: string) => {
+    const label = editingCategoryLabel.trim()
+    if (!label || label.length > 80) { toast.error('Inserisci un nome valido (massimo 80 caratteri)'); return }
+    if (categories.some(item => item.key !== key && item.label.toLocaleLowerCase() === label.toLocaleLowerCase())) { toast.error('Esiste già una categoria con questo nome'); return }
+    void persistCategories(categories.map(item => item.key === key ? { ...item, label } : item))
+    setEditingCategoryKey(null)
+    setEditingCategoryLabel('')
+  }
   const removeDocumentCategory = (key: string) => {
     const category = categories.find(item => item.key === key)
-    if (!category || category.system) return
-    if (!confirm('Rimuovere questa categoria? I file già archiviati resteranno disponibili nell’Archivio Digitale.')) return
+    if (!category) return
+    if (!confirm(`Eliminare la categoria "${category.label}" dalla tabella? I file e gli stati già salvati non verranno cancellati.`)) return
     void persistCategories(categories.filter(item => item.key !== key))
+  }
+  const moveDocumentCategory = (sourceKey: string, targetKey: string) => {
+    if (!sourceKey || sourceKey === targetKey) return
+    const next = [...categories]
+    const from = next.findIndex(item => item.key === sourceKey)
+    const to = next.findIndex(item => item.key === targetKey)
+    if (from < 0 || to < 0) return
+    const [moved] = next.splice(from, 1)
+    next.splice(to, 0, moved)
+    void persistCategories(next)
+    setDraggedCategoryKey(null)
   }
 
   const saveCustomDocToDb = async (item: CustomDocPerRagazzo) => {
@@ -492,7 +514,24 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
 
   const renderCustomCategoryCell = (r: Ragazzo, category: DocumentCategory) => {
     const files = archivedFiles.filter(file => file.ragazzo_id === r.id && file.tipo_documento === category.key)
-    return <td className="p-0"><button type="button" onClick={() => { setTargetScoutForAi(r); setSelectedCategory(category.key); setIsAiUploadOpen(true) }} className={cn('w-full min-h-[44px] flex flex-col items-center justify-center border-r border-slate-100', files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50/60 text-rose-400')} title={files.length ? 'Documento presente: apri per caricarne un altro' : 'Carica documento'}>{files.length ? <><Check className="h-5 w-5"/><span className="text-[9px]">{files.length} file</span></> : <Plus className="h-4 w-4"/>}</button></td>
+    const markerTitle = `__category_status__:${category.key}`
+    const marker = customDocs.find(doc => doc.ragazzo_id === r.id && doc.titolo === markerTitle)
+    const checked = marker ? marker.consegnato : files.length > 0
+    const toggle = async () => {
+      const item: CustomDocPerRagazzo = marker
+        ? { ...marker, consegnato: !checked }
+        : { ragazzo_id: r.id, doc_id: crypto.randomUUID(), titolo: markerTitle, consegnato: !checked }
+      try { await saveCustomDocToDb(item) }
+      catch { toast.error('Stato categoria non salvato') }
+    }
+    return <td key={category.key} className="p-0"><button type="button" onClick={toggle} className={cn('w-full min-h-[44px] flex flex-col items-center justify-center border-r border-slate-100', checked ? (files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700') : 'bg-rose-50/60 text-rose-400')} title={checked ? (files.length ? 'Consegnato con file in archivio' : 'Segnato consegnato senza file') : 'Mancante: clicca per spuntare'}>{checked ? <><Check className="h-5 w-5"/><span className="text-[9px]">{files.length ? `${files.length} file` : 'No file'}</span></> : <X className="h-4 w-4"/>}</button></td>
+  }
+  const renderCategoryCell = (r: Ragazzo, category: DocumentCategory) => {
+    if (!category.system) return renderCustomCategoryCell(r, category)
+    if (category.key === 'ricevuta_pagamento_ci') return <td key={category.key} className="p-0">{renderEventReceiptCell(r, 'CI')}</td>
+    if (category.key === 'ricevuta_pagamento_ce') return <td key={category.key} className="p-0">{renderEventReceiptCell(r, 'CE')}</td>
+    if (['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce', 'ricevuta_censimento'].includes(category.key)) return <td key={category.key} className="p-0">{renderCell(r, category.key as PrivacyField)}</td>
+    return <td key={category.key} className="p-0">{renderCustomCategoryCell(r, category)}</td>
   }
 
   const renderEventReceiptCell = (r: Ragazzo, tipoEvento: 'CI' | 'CE') => {
@@ -641,15 +680,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
             <thead className="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200/80">
               <tr>
                 <th className="sticky left-0 z-20 w-36 min-w-36 max-w-36 bg-slate-50 px-3 py-3 border-r border-slate-200/80 shadow-[2px_0_4px_-2px_rgba(15,23,42,0.15)] md:w-48 md:min-w-48 md:max-w-48">Esploratore / Guida</th>
-                {isCategoryActive('foglio_privacy_firmato') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Privacy</th>}
-                {isCategoryActive('partecipazione_ci') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Part. CI</th>}
-                {isCategoryActive('scheda_medica_ci') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Medica CI</th>}
-                {isCategoryActive('partecipazione_ce') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Part. CE</th>}
-                {isCategoryActive('scheda_medica_ce') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Medica CE</th>}
-                                {isCategoryActive('ricevuta_censimento') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta Cens.</th>}
-                {isCategoryActive('ricevuta_pagamento_ci') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta CI</th>}
-                {isCategoryActive('ricevuta_pagamento_ce') && <th className="px-3 py-3 text-center border-r border-slate-200/80 w-24">Ricevuta CE</th>}
-                {categories.filter(category => !category.system && category.active).map(category => <th key={category.key} className="px-3 py-3 text-center border-r border-slate-200/80 min-w-28">{category.label}</th>)}
+                {categories.filter(category => category.active).map(category => <th key={category.key} draggable onDragStart={() => setDraggedCategoryKey(category.key)} onDragOver={event => event.preventDefault()} onDrop={() => draggedCategoryKey && moveDocumentCategory(draggedCategoryKey, category.key)} onDragEnd={() => setDraggedCategoryKey(null)} className={cn("px-3 py-3 text-center border-r border-slate-200/80 min-w-28 cursor-grab select-none", draggedCategoryKey === category.key && "opacity-40")} title="Trascina per cambiare l’ordine della colonna">⋮⋮ {category.label}</th>)}
                 <th className="px-3 py-3 border-r border-slate-200/80">Documenti Specifici / Caricamento AI Singolo</th>
                 <th className="px-3 py-3 text-center w-16">WA</th>
               </tr>
@@ -666,15 +697,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                       <div className="break-words font-semibold text-slate-900">{r.nome} {r.cognome}</div>
                       <div className="text-xs text-slate-500 font-normal">{r.pattuglia || 'Nessuna Pattuglia'}</div>
                     </td>
-                    {isCategoryActive('foglio_privacy_firmato') && <td className="p-0">{renderCell(r, 'foglio_privacy_firmato')}</td>}
-                    {isCategoryActive('partecipazione_ci') && <td className="p-0">{renderCell(r, 'partecipazione_ci')}</td>}
-                    {isCategoryActive('scheda_medica_ci') && <td className="p-0">{renderCell(r, 'scheda_medica_ci')}</td>}
-                    {isCategoryActive('partecipazione_ce') && <td className="p-0">{renderCell(r, 'partecipazione_ce')}</td>}
-                    {isCategoryActive('scheda_medica_ce') && <td className="p-0">{renderCell(r, 'scheda_medica_ce')}</td>}
-                    {isCategoryActive('ricevuta_censimento') && <td className="p-0">{renderCell(r, 'ricevuta_censimento')}</td>}
-                    {isCategoryActive('ricevuta_pagamento_ci') && <td className="p-0">{renderEventReceiptCell(r, 'CI')}</td>}
-                    {isCategoryActive('ricevuta_pagamento_ce') && <td className="p-0">{renderEventReceiptCell(r, 'CE')}</td>}
-                    {categories.filter(category => !category.system && category.active).map(category => renderCustomCategoryCell(r, category))}
+                    {categories.filter(category => category.active).map(category => renderCategoryCell(r, category))}
 
                     {/* Colonna Documenti Personalizzati & Azioni Caricamento AI per Persona */}
                     <td className="min-w-64 px-3 py-2 border-r border-slate-100">
@@ -688,7 +711,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
                           <Sparkles className="w-3 h-3 text-amber-400" /> Carica / Modifica Doc (AI)
                         </Button>
 
-                        {ragazzoCustomDocs.map(cd => (
+                        {ragazzoCustomDocs.filter(cd => !cd.titolo.startsWith('__category_status__:')).map(cd => (
                           <Badge 
                             key={cd.doc_id}
                             variant="outline"
@@ -756,10 +779,20 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       </div>
 
       <Dialog open={isCategoriesOpen} onOpenChange={setIsCategoriesOpen}>
-        <DialogContent className="sm:max-w-[560px] max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Gestione categorie documentali</DialogTitle><DialogDescription>Le categorie già collegate alle funzioni del reparto sono protette. Puoi aggiungere categorie personalizzate, disattivarle o rimuoverle.</DialogDescription></DialogHeader>
+        <DialogContent className="sm:max-w-[640px] max-h-[85vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Gestione categorie documentali</DialogTitle><DialogDescription>Rinomina o elimina qualsiasi categoria, attivala/disattivala e trascina le intestazioni della tabella per cambiare l’ordine delle colonne. Eliminare una categoria non cancella file, spunte o dati già registrati.</DialogDescription></DialogHeader>
           <div className="flex gap-2"><Input value={newCategoryLabel} onChange={event => setNewCategoryLabel(event.target.value)} placeholder="Es. Certificato piscina" maxLength={80}/><Button onClick={addDocumentCategory} disabled={categoriesLoading || !newCategoryLabel.trim()}><Plus className="w-4 h-4 mr-1"/>Aggiungi</Button></div>
-          <div className="space-y-2">{categories.map(category => <div key={category.key} className="flex items-center justify-between gap-3 rounded-lg border p-3"><div className="min-w-0"><div className="font-medium text-sm">{category.label}</div><div className="text-xs text-slate-500">{category.system ? 'Categoria di sistema · non eliminabile' : 'Categoria personalizzata'} · {category.active ? 'Attiva' : 'Disattivata'}</div></div><div className="flex items-center gap-2 shrink-0"><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => toggleDocumentCategory(category.key)}>{category.active ? 'Disattiva' : 'Attiva'}</Button>{!category.system && <Button size="icon" variant="ghost" className="text-rose-600" disabled={categoriesLoading} onClick={() => removeDocumentCategory(category.key)}><Trash2 className="w-4 h-4"/></Button>}</div></div>)}</div>
+          <div className="space-y-2">{categories.map((category, index) => <div key={category.key} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <span className="text-slate-400 text-xs" title="Ordine colonna">☷ {index + 1}</span>
+              {editingCategoryKey === category.key ? <Input value={editingCategoryLabel} onChange={event => setEditingCategoryLabel(event.target.value)} maxLength={80} className="h-9 min-w-0"/> : <div className="min-w-0"><div className="font-medium text-sm">{category.label}</div><div className="text-xs text-slate-500">{category.system ? 'Categoria standard' : 'Categoria personalizzata'} · {category.active ? 'Attiva' : 'Disattivata'}</div></div>}
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              {editingCategoryKey === category.key ? <><Button size="sm" disabled={categoriesLoading} onClick={() => renameDocumentCategory(category.key)}>Salva</Button><Button size="sm" variant="ghost" onClick={() => setEditingCategoryKey(null)}>Annulla</Button></> : <Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => { setEditingCategoryKey(category.key); setEditingCategoryLabel(category.label) }}>Rinomina</Button>}
+              <Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => toggleDocumentCategory(category.key)}>{category.active ? 'Disattiva' : 'Attiva'}</Button>
+              <Button size="icon" variant="ghost" className="text-rose-600" disabled={categoriesLoading} onClick={() => removeDocumentCategory(category.key)} title="Elimina categoria"><Trash2 className="w-4 h-4"/></Button>
+            </div>
+          </div>)}</div>
           <DialogFooter><Button variant="outline" onClick={() => setIsCategoriesOpen(false)}>Chiudi</Button></DialogFooter>
         </DialogContent>
       </Dialog>
