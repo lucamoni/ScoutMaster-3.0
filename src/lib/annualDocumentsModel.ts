@@ -83,8 +83,9 @@ export function parseAnnualDocument(input: unknown) {
   if (validitaTipo !== 'annual' && validitaTipo !== 'range' && validitaTipo !== 'forever') throw new AnnualDocumentInputError('Validità documento non valida')
   const validitaDal = item.validita_dal == null || item.validita_dal === '' ? null : text(item.validita_dal, 'Data inizio validità', 10)
   const validitaAl = item.validita_al == null || item.validita_al === '' ? null : text(item.validita_al, 'Data fine validità', 10)
-  const isoDate = /^\\d{4}-\\d{2}-\\d{2}$/
-  if (validitaTipo === 'range' && (!validitaDal || !validitaAl || !isoDate.test(validitaDal) || !isoDate.test(validitaAl) || validitaDal > validitaAl)) throw new AnnualDocumentInputError('Inserisci un intervallo di validità corretto')
+  const isoDate = /^\d{4}-\d{2}-\d{2}$/
+  const validDate = (value: string) => isoDate.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00.000Z`)) && new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value
+  if (validitaTipo === 'range' && (!validitaDal || !validitaAl || !validDate(validitaDal) || !validDate(validitaAl) || validitaDal > validitaAl)) throw new AnnualDocumentInputError('Inserisci un intervallo di validità corretto')
   if (validitaTipo !== 'range' && (validitaDal || validitaAl)) throw new AnnualDocumentInputError('Le date sono ammesse solo per la validità dal/al')
   const importo = item.importo_pagato == null ? null : Number(item.importo_pagato)
   if (importo !== null && (!Number.isFinite(importo) || importo < 0 || importo > 100000)) throw new AnnualDocumentInputError('Importo ricevuta non valido')
