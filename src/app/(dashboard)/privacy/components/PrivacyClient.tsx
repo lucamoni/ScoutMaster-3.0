@@ -789,7 +789,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isAiUploadOpen} onOpenChange={setIsAiUploadOpen}>
+      <Dialog open={isAiUploadOpen} onOpenChange={open => { setIsAiUploadOpen(open); if (!open) { setValiditaTipo('annual'); setValiditaDal(''); setValiditaAl('') } }}>
         <DialogContent className="sm:max-w-[620px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg text-purple-900">
