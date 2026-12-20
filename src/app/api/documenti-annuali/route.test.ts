@@ -1,8 +1,8 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { Json } from '@/types/database.types'
 
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), admin: vi.fn(), boy: vi.fn() }))
-vi.mock('@/lib/security/auth', async original => ({ ...await original<typeof import('@/lib/security/auth')>(), requireAuthenticatedUser: mocks.auth }))
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), role: vi.fn(), admin: vi.fn(), boy: vi.fn() }))
+vi.mock('@/lib/security/auth', async original => ({ ...await original<typeof import('@/lib/security/auth')>(), requireAuthenticatedUser: mocks.auth, requireRole: mocks.role }))
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: mocks.admin }))
 vi.mock('@/lib/annualRoster/server', () => ({ getAnnualBoy: mocks.boy }))
 import { AuthorizationError } from '@/lib/security/auth'
@@ -46,6 +46,7 @@ function fakeQuery() {
 beforeEach(() => {
   vi.resetAllMocks(); records.clear(); tables.length = 0
   mocks.auth.mockResolvedValue({ id: 'staff', app_metadata: { role: 'aiuto_capo_unita' } })
+  mocks.role.mockResolvedValue({ user: { id: 'admin' }, role: 'admin' })
   mocks.boy.mockResolvedValue({ id: boyId })
   mocks.admin.mockImplementation(() => ({ from: (table: string) => { tables.push(table); return fakeQuery() } }))
 })
@@ -99,4 +100,15 @@ it('sposta un file nel cestino senza cancellarlo e consente di ripristinarlo', a
   expect(records.get('2026-2027|file|saved-file')?.deleted_at).toBeTruthy()
   expect((await PATCH(request({ action: 'restore', year: '2026-2027', id: 'saved-file' }, 'PATCH'))).status).toBe(200)
   expect(records.get('2026-2027|file|saved-file')?.deleted_at).toBeNull()
+})
+
+it('svuota definitivamente soltanto il cestino dopo verifica del ruolo admin', async () => {
+  records.set('2026-2027|file|trashed', { anno_scout: '2026-2027', kind: 'file', id: 'trashed', dati: item, file_url: 'data:application/pdf;base64,JVBERi0=', deleted_at: '2026-12-20T00:00:00.000Z' })
+  records.set('2026-2027|file|active', { anno_scout: '2026-2027', kind: 'file', id: 'active', dati: item, file_url: 'data:application/pdf;base64,JVBERi0=', deleted_at: null })
+  const response = await DELETE(request({ action: 'empty-trash' }, 'DELETE'))
+  expect(response.status).toBe(200)
+  expect(await response.json()).toMatchObject({ ok: true, deleted: 1 })
+  expect(records.has('2026-2027|file|trashed')).toBe(false)
+  expect(records.has('2026-2027|file|active')).toBe(true)
+  expect(mocks.role).toHaveBeenCalledWith(['admin'])
 })
