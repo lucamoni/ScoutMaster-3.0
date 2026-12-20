@@ -76,8 +76,16 @@ export async function DELETE(request: Request) {
     const year = documentYear(body?.year, true)
     const kind = documentKind(body?.kind)
     const id = documentId(body?.id)
-    const { error } = await createAdminClient().from('documenti_annuali').delete().eq('anno_scout', year).eq('kind', kind).eq('id', id)
+    const { data: deleted, error } = await createAdminClient()
+      .from('documenti_annuali')
+      .delete()
+      .eq('anno_scout', year)
+      .eq('kind', kind)
+      .eq('id', id)
+      .select('id')
+      .maybeSingle()
     if (error) throw error
-    return reply({ ok: true, year, id })
+    if (!deleted) return reply({ error: 'Documento non trovato: aggiorna la pagina e riprova.' }, 404)
+    return reply({ ok: true, year, kind, id })
   } catch (error) { return failure(error) }
 }
