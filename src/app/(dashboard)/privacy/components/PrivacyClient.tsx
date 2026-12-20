@@ -48,13 +48,17 @@ type Ragazzo = Database['public']['Tables']['ragazzi']['Row']
 type RagazzoUpdate = Database['public']['Tables']['ragazzi']['Update']
 type PrivacyField = 'foglio_privacy_firmato' | 'partecipazione_ci' | 'scheda_medica_ci' | 'partecipazione_ce' | 'scheda_medica_ce' | 'quota_censimento' | 'ricevuta_censimento'
 
-type DocumentCategory = { key: string; label: string; system: boolean; active: boolean; deleted?: boolean }
+type DocumentCategory = { key: string; label: string; system: boolean; active: boolean; deleted?: boolean; gestisciScadenza?: boolean; gestisciValidita?: boolean }
 
 interface CustomDocPerRagazzo {
   ragazzo_id: string
   doc_id: string
   titolo: string
   consegnato: boolean
+  scadenza?: string | null
+  validita_tipo?: 'annual' | 'range' | 'forever'
+  validita_dal?: string | null
+  validita_al?: string | null
 }
 
 interface ArchivedDocumentFile {
@@ -166,7 +170,9 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     if (categories.some(category => category.label.toLowerCase() === label.toLowerCase())) { toast.error('Questa categoria esiste già'); return }
     const key = 'custom_' + base
     if (categories.some(category => category.key === key)) { toast.error('Esiste già una categoria con questo nome'); return }
-    await persistCategories([...categories.filter(item => !item.deleted), { key, label, system: false, active: true, deleted: false }])
+    const gestisciScadenza = window.confirm(`La categoria “${label}” deve prevedere una SCADENZA?\\nOK = sì · Annulla = no`)
+    const gestisciValidita = window.confirm(`La categoria “${label}” deve prevedere un PERIODO DI VALIDITÀ (annuale, dal/al o per sempre)?\\nOK = sì · Annulla = no`)
+    await persistCategories([...categories.filter(item => !item.deleted), { key, label, system: false, active: true, deleted: false, gestisciScadenza, gestisciValidita }])
     setNewCategoryLabel('')
   }
   const toggleDocumentCategory = (key: string) => {
@@ -188,6 +194,13 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     if (!confirm(`Eliminare la categoria “${category.label}”? I file già archiviati non verranno cancellati.`)) return
     const next = category.system ? categories.map(item => item.key === key ? { ...item, deleted: true, active: false } : item) : categories.filter(item => item.key !== key)
     void persistCategories(next)
+  }
+  const configureDocumentCategory = (key: string) => {
+    const category = categories.find(item => item.key === key)
+    if (!category) return
+    const gestisciScadenza = window.confirm(`Categoria “${category.label}”: gestire la SCADENZA?\\nAttuale: ${category.gestisciScadenza ? 'Sì' : 'No'}\\nOK = sì · Annulla = no`)
+    const gestisciValidita = window.confirm(`Categoria “${category.label}”: gestire il PERIODO DI VALIDITÀ?\\nAttuale: ${category.gestisciValidita ? 'Sì' : 'No'}\\nOK = sì · Annulla = no`)
+    void persistCategories(categories.map(item => item.key === key ? { ...item, gestisciScadenza, gestisciValidita } : item))
   }
   const restoreDocumentCategory = (key: string) => void persistCategories(categories.map(item => item.key === key ? { ...item, deleted: false, active: true } : item))
   const moveDocumentCategory = (key: string, direction: -1 | 1) => {
@@ -538,11 +551,39 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     if (systemFields.includes(category.key as PrivacyField)) return <td key={category.key} className="p-0">{renderCell(r, category.key as PrivacyField)}</td>
     const files = archivedFiles.filter(file => file.ragazzo_id === r.id && file.tipo_documento === category.key)
     const statusId = `category_${category.key}_${r.id}`
-    const status = customDocs.find(doc => doc.doc_id === statusId)?.consegnato ?? false
+    const savedStatus = customDocs.find(doc => doc.doc_id === statusId)
+    const status = savedStatus?.consegnato ?? false
+    const validityLabel = savedStatus?.validita_tipo === 'forever' ? 'Per sempre' : savedStatus?.validita_tipo === 'range' ? `Dal ${savedStatus.validita_dal || '?'} al ${savedStatus.validita_al || '?'}` : savedStatus?.validita_tipo === 'annual' ? 'Anno scout' : ''
+    const metadataLabel = [savedStatus?.scadenza ? `Scad. ${new Date(`${savedStatus.scadenza}T00:00:00`).toLocaleDateString('it-IT')}` : '', validityLabel].filter(Boolean).join(' · ')
     return <td key={category.key} className="p-0"><button type="button" onClick={async () => {
-      try { await saveCustomDocToDb({ ragazzo_id: r.id, doc_id: statusId, titolo: category.label, consegnato: !status }) }
-      catch { toast.error(`Impossibile aggiornare ${category.label} per ${r.nome}`) }
-    }} className={cn('w-full min-h-[44px] flex flex-col items-center justify-center border-r border-slate-100', status ? (files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700') : 'bg-rose-50/60 text-rose-400')} title={status ? 'Segnato consegnato; clicca per modificare' : 'Segna come consegnato, anche senza allegare un file'}>{status ? <><Check className="h-5 w-5"/><span className="text-[9px]">{files.length ? `${files.length} file` : 'No file'}</span></> : <X className="h-4 w-4"/>}</button></td>
+      try {
+        const consegnato = !status
+        let scadenza = savedStatus?.scadenza || null
+        let validita_tipo = savedStatus?.validita_tipo || undefined
+        let validita_dal = savedStatus?.validita_dal || null
+        let validita_al = savedStatus?.validita_al || null
+        if (consegnato && category.gestisciScadenza) {
+          const entered = window.prompt(`Scadenza per ${category.label} (AAAA-MM-GG)`, scadenza || '')
+          if (entered === null) return
+          scadenza = entered.trim() || null
+          if (scadenza && !/^\\d{4}-\\d{2}-\\d{2}$/.test(scadenza)) { toast.error('Inserisci la data nel formato AAAA-MM-GG'); return }
+        }
+        if (consegnato && category.gestisciValidita) {
+          const choice = window.prompt(`Validità per ${category.label}: annual = anno scout, range = dal/al, forever = per sempre`, validita_tipo || 'annual')
+          if (choice === null) return
+          if (!['annual', 'range', 'forever'].includes(choice)) { toast.error('Scegli annual, range oppure forever'); return }
+          validita_tipo = choice as 'annual' | 'range' | 'forever'
+          validita_dal = null; validita_al = null
+          if (validita_tipo === 'range') {
+            validita_dal = window.prompt('Valido dal (AAAA-MM-GG)', validita_dal || '')
+            if (validita_dal === null) return
+            validita_al = window.prompt('Valido al (AAAA-MM-GG)', validita_al || '')
+            if (validita_al === null) return
+          }
+        }
+        await saveCustomDocToDb({ ragazzo_id: r.id, doc_id: statusId, titolo: category.label, consegnato, ...(category.gestisciScadenza ? { scadenza } : {}), ...(category.gestisciValidita ? { validita_tipo, validita_dal, validita_al } : {}) })
+      } catch { toast.error(`Impossibile aggiornare ${category.label} per ${r.nome}`) }
+    }} className={cn('w-full min-h-[44px] flex flex-col items-center justify-center border-r border-slate-100', status ? (files.length ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700') : 'bg-rose-50/60 text-rose-400')} title={status ? 'Segnato consegnato; clicca per modificare' : 'Segna come consegnato, anche senza allegare un file'}>{status ? <><Check className="h-5 w-5"/><span className="text-[9px]">{files.length ? `${files.length} file` : 'No file'}</span>{metadataLabel && <span className="text-[9px] leading-tight text-center px-1">{metadataLabel}</span>}</> : <X className="h-4 w-4"/>}</button></td>
   }
 
   const renderEventReceiptCell = (r: Ragazzo, tipoEvento: 'CI' | 'CE') => {
@@ -796,7 +837,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
           <div className="space-y-2">{categories.map((category, index) => <div key={category.key} className={cn("flex items-center justify-between gap-3 rounded-lg border p-3", category.deleted && "opacity-60 bg-slate-50")}>
             <div className="min-w-0 flex-1"><div className="font-medium text-sm">{category.label}</div><div className="text-xs text-slate-500">{category.system ? 'Categoria standard' : 'Categoria personalizzata'} · {category.deleted ? 'Eliminata' : category.active ? 'Attiva' : 'Disattivata'}</div></div>
             <div className="flex items-center gap-1 shrink-0">
-              {!category.deleted && <><Button size="icon" variant="outline" title="Sposta su" disabled={categoriesLoading || index === 0} onClick={() => moveDocumentCategory(category.key, -1)}>↑</Button><Button size="icon" variant="outline" title="Sposta giù" disabled={categoriesLoading || index === categories.filter(item => !item.deleted).length - 1} onClick={() => moveDocumentCategory(category.key, 1)}>↓</Button><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => renameDocumentCategory(category.key)}>Rinomina</Button><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => toggleDocumentCategory(category.key)}>{category.active ? 'Disattiva' : 'Attiva'}</Button><Button size="icon" variant="ghost" className="text-rose-600" disabled={categoriesLoading} title="Elimina categoria" onClick={() => removeDocumentCategory(category.key)}><Trash2 className="w-4 h-4"/></Button></>}
+              {!category.deleted && <><Button size="icon" variant="outline" title="Sposta su" disabled={categoriesLoading || index === 0} onClick={() => moveDocumentCategory(category.key, -1)}>↑</Button><Button size="icon" variant="outline" title="Sposta giù" disabled={categoriesLoading || index === categories.filter(item => !item.deleted).length - 1} onClick={() => moveDocumentCategory(category.key, 1)}>↓</Button><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => renameDocumentCategory(category.key)}>Rinomina</Button><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => configureDocumentCategory(category.key)}>Scadenze</Button><Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => toggleDocumentCategory(category.key)}>{category.active ? 'Disattiva' : 'Attiva'}</Button><Button size="icon" variant="ghost" className="text-rose-600" disabled={categoriesLoading} title="Elimina categoria" onClick={() => removeDocumentCategory(category.key)}><Trash2 className="w-4 h-4"/></Button></>}
               {category.deleted && <Button size="sm" variant="outline" disabled={categoriesLoading} onClick={() => restoreDocumentCategory(category.key)}>Ripristina</Button>}
             </div></div>)}</div>
           <DialogFooter><Button variant="outline" onClick={() => setIsCategoriesOpen(false)}>Chiudi</Button></DialogFooter>
