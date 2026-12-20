@@ -56,7 +56,7 @@ interface CustomDocPerRagazzo {
   titolo: string
   consegnato: boolean
   scadenza?: string | null
-  validita_tipo?: 'annual' | 'range' | 'forever'
+  validita_tipo?: 'annual' | 'range' | 'forever' | null
   validita_dal?: string | null
   validita_al?: string | null
 }
@@ -71,7 +71,7 @@ interface ArchivedDocumentFile {
   file_url: string
   mime_type: string
   created_at: string
-  validita_tipo?: 'annual' | 'range' | 'forever'
+  validita_tipo?: 'annual' | 'range' | 'forever' | null
   validita_dal?: string | null
   validita_al?: string | null
   importo_pagato?: number | null
@@ -351,7 +351,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     }
   }
 
-  const autoArchiveScannedFile = async (ragazzoId: string, ragazzoNome: string, tipoDocLabel: string, extra: { importo_pagato?: number; metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta'; validita_tipo?: 'annual' | 'range' | 'forever'; validita_dal?: string | null; validita_al?: string | null; scadenza?: string | null } = {}) => {
+  const autoArchiveScannedFile = async (ragazzoId: string, ragazzoNome: string, tipoDocLabel: string, extra: { importo_pagato?: number; metodo_pagamento?: 'Contanti' | 'Bonifico' | 'Carta'; validita_tipo?: 'annual' | 'range' | 'forever' | null; validita_dal?: string | null; validita_al?: string | null; scadenza?: string | null } = {}) => {
     if (!scannedFileObj) return
     if (!scannedFileObj.size || scannedFileObj.size > 3 * 1024 * 1024) throw new Error('Il documento deve avere una dimensione massima di 3 MB')
     const base64Url = await new Promise<string>((resolve, reject) => {
