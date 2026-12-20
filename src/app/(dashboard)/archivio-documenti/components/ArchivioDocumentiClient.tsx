@@ -48,6 +48,9 @@ interface ArchivedDocumentFile {
   file_url: string
   mime_type: string
   created_at: string
+  validita_tipo?: 'annual' | 'range' | 'forever'
+  validita_dal?: string | null
+  validita_al?: string | null
   evento_id?: string | null
   tipo_evento?: 'CI' | 'CE' | null
   importo_pagato?: number | null
@@ -75,6 +78,9 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
   const [uploadEventoId, setUploadEventoId] = useState('')
   const [uploadImporto, setUploadImporto] = useState('')
   const [uploadMetodo, setUploadMetodo] = useState<'Contanti' | 'Bonifico' | 'Carta'>('Bonifico')
+  const [validitaTipo, setValiditaTipo] = useState<'annual' | 'range' | 'forever'>('annual')
+  const [validitaDal, setValiditaDal] = useState('')
+  const [validitaAl, setValiditaAl] = useState('')
   const isCensusReceipt = uploadTipoDoc === 'ricevuta_censimento'
   const isEventReceipt = uploadTipoDoc === 'ricevuta_pagamento_ci' || uploadTipoDoc === 'ricevuta_pagamento_ce'
   const selectedEvent = initialEventi.find(event => event.id === uploadEventoId)
@@ -95,6 +101,8 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
     await saveAnnualDocument(currentYear, 'file', item)
     setArchivedFiles(previous => [{ ...item, file_url: documentFileUrl(currentYear, item.id) }, ...previous.filter(file => file.id !== item.id)])
   }
+
+  const validityLabel = (file: ArchivedDocumentFile) => file.validita_tipo === 'forever' ? 'Validità: per sempre' : file.validita_tipo === 'range' && file.validita_dal && file.validita_al ? `Validità: dal ${new Date(file.validita_dal).toLocaleDateString('it-IT')} al ${new Date(file.validita_al).toLocaleDateString('it-IT')}` : 'Validità: anno scout'
 
   const cleanFileNameToTitle = (fileName: string) => {
     return fileName
@@ -141,6 +149,9 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
           titolo_documento: finalTitle, tipo_documento: uploadTipoDoc,
           file_name: file.name, file_url: base64Url, mime_type: file.type,
           created_at: new Date().toISOString(),
+          validita_tipo: validitaTipo,
+          validita_dal: validitaTipo === 'range' ? validitaDal : null,
+          validita_al: validitaTipo === 'range' ? validitaAl : null,
           ...(isEventReceipt && selectedEvent ? { evento_id: selectedEvent.id, tipo_evento: eventTypeForReceipt!, importo_pagato: amount, metodo_pagamento: uploadMetodo } : {}),
           ...(isCensusReceipt ? { importo_pagato: amount, metodo_pagamento: uploadMetodo } : {})
       }
@@ -173,6 +184,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
       setUploadTitolo('')
       setUploadImporto('')
       setUploadEventoId('')
+      setValiditaTipo('annual'); setValiditaDal(''); setValiditaAl('')
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Impossibile salvare il documento')
     } finally {
@@ -302,7 +314,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
                             <File className="w-4 h-4 text-purple-600 shrink-0" />
                             <div className="truncate">
                               <div className="font-semibold text-xs text-purple-950 truncate">{file.titolo_documento}</div>
-                              <div className="text-[10px] text-purple-600">{file.file_name}</div>
+                              <div className="text-[10px] text-purple-600">{file.file_name}</div><div className="text-[10px] text-slate-500">{validityLabel(file)}</div>
                             </div>
                           </div>
 
@@ -394,7 +406,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
       </Dialog>
 
       {/* MODALE CARICAMENTO DOCUMENTO DEDICATO ALLA PERSONA */}
-      <Dialog open={isUploadOpen} onOpenChange={setIsUploadOpen}>
+      <Dialog open={isUploadOpen} onOpenChange={open => { setIsUploadOpen(open); if (!open) { setValiditaTipo('annual'); setValiditaDal(''); setValiditaAl('') } }}>
         <DialogContent className="sm:max-w-[480px]">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-purple-900 flex items-center gap-2">
@@ -422,6 +434,15 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
                   <SelectItem value="Certificato Medico">Certificato Medico / Agonistico</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+              <Label className="font-semibold">Validità del documento</Label>
+              <Select value={validitaTipo} onValueChange={value => setValiditaTipo((value || 'annual') as 'annual' | 'range' | 'forever')}>
+                <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="annual">Valido per l’anno scout</SelectItem><SelectItem value="range">Valido dal… al…</SelectItem><SelectItem value="forever">Valido per sempre</SelectItem></SelectContent>
+              </Select>
+              {validitaTipo === 'range' && <div className="grid grid-cols-2 gap-2"><div className="space-y-1"><Label>Dal</Label><Input type="date" value={validitaDal} onChange={event => setValiditaDal(event.target.value)} /></div><div className="space-y-1"><Label>Al</Label><Input type="date" value={validitaAl} onChange={event => setValiditaAl(event.target.value)} /></div></div>}
             </div>
 
             {(isCensusReceipt || isEventReceipt) && <div className="grid grid-cols-2 gap-3">
@@ -463,7 +484,7 @@ export function ArchivioDocumentiClient({ initialRagazzi, currentYear, initialEv
               <div className="space-y-1">
                 <Label>Titolo Assegnato al Documento</Label>
                 <Input 
-                  value={uploadTipoDoc}
+                  value={uploadTitolo}
                   onChange={e => setUploadTitolo(e.target.value)}
                   placeholder="Nome Titolo"
                   className="h-9"
