@@ -114,7 +114,10 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const [isScanning, setIsScanning] = useState(false)
   const [scanResult, setScanResult] = useState<any>(null)
   const [selectedCategory, setSelectedCategory] = useState<string>('foglio_privacy_firmato')
-  const isTesseraSanitaria = /tessera[ _-]*sanitaria/i.test(`${selectedCategory} ${categories.find(category => category.key === selectedCategory)?.label || ''}`)
+  const selectedCategoryConfig = categories.find(category => category.key === selectedCategory)
+  const isTesseraSanitaria = /tessera[ _-]*sanitaria/i.test(`${selectedCategory} ${selectedCategoryConfig?.label || ''}`)
+  const categoryUsesExpiry = selectedCategoryConfig?.gestisciScadenza === true || isTesseraSanitaria
+  const categoryUsesValidity = selectedCategoryConfig?.gestisciValidita === true
   const [shouldUpdateAnagrafica, setShouldUpdateAnagrafica] = useState<boolean>(true)
   const [scannedFileObj, setScannedFileObj] = useState<File | null>(null)
   const [censusReceiptAmount, setCensusReceiptAmount] = useState('')
@@ -373,7 +376,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
 
     const updatePayload: RagazzoUpdate = {}
     const censusAmount = Number(censusReceiptAmount)
-    if (isTesseraSanitaria && !tesseraScadenza) { toast.error('Inserisci la data di scadenza della tessera sanitaria'); return }
+    if (categoryUsesExpiry && !tesseraScadenza) { toast.error('Inserisci la data di scadenza richiesta per questa categoria'); return }
     if (selectedCategory === 'ricevuta_censimento' && (!censusReceiptAmount.trim() || !Number.isFinite(censusAmount) || censusAmount < 0)) { toast.error('Inserisci l’importo effettivamente pagato per il censimento'); return }
     if (selectedCategory === 'ricevuta_censimento') { updatePayload.quota_censimento = true; updatePayload.importo_censimento = censusAmount; updatePayload.ricevuta_censimento = true }
 
@@ -396,10 +399,10 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     }
 
     try {
-      await autoArchiveScannedFile(scout.id, `${scout.nome} ${scout.cognome}`, getCategoryLabel(selectedCategory), { ...(selectedCategory === 'ricevuta_censimento' ? { importo_pagato: censusAmount, metodo_pagamento: censusReceiptMethod } : {}), validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null, ...(isTesseraSanitaria ? { scadenza: tesseraScadenza } : {}) })
+      await autoArchiveScannedFile(scout.id, `${scout.nome} ${scout.cognome}`, getCategoryLabel(selectedCategory), { ...(selectedCategory === 'ricevuta_censimento' ? { importo_pagato: censusAmount, metodo_pagamento: censusReceiptMethod } : {}), ...(categoryUsesValidity ? { validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null } : {}), ...(categoryUsesExpiry ? { scadenza: tesseraScadenza } : {}) })
       if (!['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce', 'ricevuta_censimento', 'ricevuta_pagamento_ci', 'ricevuta_pagamento_ce', 'Certificato Medico'].includes(selectedCategory)) {
         const categoryDocId = `category_${selectedCategory}_${scout.id}`
-        await saveCustomDocToDb({ ragazzo_id: scout.id, doc_id: categoryDocId, titolo: getCategoryLabel(selectedCategory), consegnato: true })
+        await saveCustomDocToDb({ ragazzo_id: scout.id, doc_id: categoryDocId, titolo: getCategoryLabel(selectedCategory), consegnato: true, ...(categoryUsesExpiry ? { scadenza: tesseraScadenza } : {}), ...(categoryUsesValidity ? { validita_tipo: validitaTipo, validita_dal: validitaTipo === 'range' ? validitaDal : null, validita_al: validitaTipo === 'range' ? validitaAl : null } : {}) })
       }
       if (Object.keys(updatePayload).length > 0) {
         const { error } = await annualBoyUpdate(scout.id, updatePayload, currentYear, selectedCategory === 'ricevuta_censimento' ? { method: censusReceiptMethod } : undefined)
@@ -552,9 +555,10 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     const files = archivedFiles.filter(file => file.ragazzo_id === r.id && file.tipo_documento === category.key)
     const statusId = `category_${category.key}_${r.id}`
     const savedStatus = customDocs.find(doc => doc.doc_id === statusId)
-    const status = savedStatus?.consegnato ?? false
-    const validityLabel = savedStatus?.validita_tipo === 'forever' ? 'Per sempre' : savedStatus?.validita_tipo === 'range' ? `Dal ${savedStatus.validita_dal || '?'} al ${savedStatus.validita_al || '?'}` : savedStatus?.validita_tipo === 'annual' ? 'Anno scout' : ''
-    const metadataLabel = [savedStatus?.scadenza ? `Scad. ${new Date(`${savedStatus.scadenza}T00:00:00`).toLocaleDateString('it-IT')}` : '', validityLabel].filter(Boolean).join(' · ')
+    const metadataSource = savedStatus || files[0]
+    const status = savedStatus?.consegnato ?? files.length > 0
+    const validityLabel = metadataSource?.validita_tipo === 'forever' ? 'Per sempre' : metadataSource?.validita_tipo === 'range' ? `Dal ${metadataSource.validita_dal || '?'} al ${metadataSource.validita_al || '?'}` : metadataSource?.validita_tipo === 'annual' ? 'Anno scout' : ''
+    const metadataLabel = [metadataSource?.scadenza ? `Scad. ${new Date(`${metadataSource.scadenza}T00:00:00`).toLocaleDateString('it-IT')}` : '', validityLabel].filter(Boolean).join(' · ')
     return <td key={category.key} className="p-0"><button type="button" onClick={async () => {
       try {
         const consegnato = !status
@@ -881,15 +885,16 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
               )}
             </div>
 
-            <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+            {categoryUsesValidity && <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
               <Label className="font-semibold text-xs">Validità del documento</Label>
               <Select value={validitaTipo} onValueChange={value => setValiditaTipo((value || 'annual') as 'annual' | 'range' | 'forever')}>
                 <SelectTrigger className="h-9 bg-white"><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="annual">Valido per l’anno scout</SelectItem><SelectItem value="range">Valido dal… al…</SelectItem><SelectItem value="forever">Valido per sempre</SelectItem></SelectContent>
               </Select>
               {validitaTipo === 'range' && <div className="grid grid-cols-2 gap-2"><div className="space-y-1"><Label>Dal</Label><Input type="date" value={validitaDal} onChange={event => setValiditaDal(event.target.value)} /></div><div className="space-y-1"><Label>Al</Label><Input type="date" value={validitaAl} onChange={event => setValiditaAl(event.target.value)} /></div></div>}
-              <p className="text-[11px] text-slate-500">Imposta la validità prima di completare il caricamento. Per la Tessera Sanitaria inserirai anche la sua scadenza dopo l’analisi, scegliendo la categoria.</p>
-            </div>
+              <p className="text-[11px] text-slate-500">La validità viene richiesta perché prevista dalla configurazione di questa categoria.</p>
+            </div>}
+            {categoryUsesExpiry && !isTesseraSanitaria && <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3"><Label>Data di scadenza</Label><Input type="date" value={tesseraScadenza} onChange={event => setTesseraScadenza(event.target.value)} className="h-9 bg-white" /></div>}
 
             {/* DOPO L'ANALISI: SELEZIONE CATEGORIA + SPECCHIETTO ANAGRAFICA */}
             {scanResult && scanResult.extracted && (
