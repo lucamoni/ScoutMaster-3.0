@@ -98,6 +98,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
   const [statusValidityType, setStatusValidityType] = useState<'annual' | 'range' | 'forever'>('annual')
   const [statusValidityFrom, setStatusValidityFrom] = useState('')
   const [statusValidityTo, setStatusValidityTo] = useState('')
+  const [categoryFileUploading, setCategoryFileUploading] = useState(false)
   const [categoriesLoading, setCategoriesLoading] = useState(false)
   const [validitaTipo, setValiditaTipo] = useState<'annual' | 'range' | 'forever'>('annual')
   const [validitaDal, setValiditaDal] = useState('')
@@ -236,6 +237,28 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
     setStatusValidityFrom(saved?.validita_dal || file?.validita_dal || '')
     setStatusValidityTo(saved?.validita_al || file?.validita_al || '')
   }
+  const handleCategoryFileUpload = async (file: File) => {
+    if (!statusEditor) return
+    const allowed = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/heic', 'image/heif']
+    if (!allowed.includes(file.type)) { toast.error('Carica un PDF o una foto (JPG, PNG, WebP, HEIC)'); return }
+    if (!file.size || file.size > 3 * 1024 * 1024) { toast.error('Il file deve essere massimo 3 MB'); return }
+    const { ragazzo, category } = statusEditor
+    setCategoryFileUploading(true)
+    try {
+      const fileUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('File non leggibile'))
+        reader.onerror = () => reject(new Error('File non leggibile'))
+        reader.readAsDataURL(file)
+      })
+      const isHealthCard = /tessera[ _-]*sanitaria/i.test(category.key + ' ' + category.label)
+      await saveArchivedFileToDb({ id: crypto.randomUUID(), ragazzo_id: ragazzo.id, ragazzo_nome: ragazzo.nome + ' ' + ragazzo.cognome, titolo_documento: category.label, tipo_documento: category.key, file_name: file.name, file_url: fileUrl, mime_type: file.type, created_at: new Date().toISOString(), ...(isHealthCard && statusExpiry ? { scadenza: statusExpiry } : {}) })
+      toast.success('File caricato per ' + category.label)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Caricamento del file non riuscito')
+    } finally { setCategoryFileUploading(false) }
+  }
+
   const saveCategoryStatus = async () => {
     if (!statusEditor) return
     const { ragazzo, category } = statusEditor
@@ -316,7 +339,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
       await deleteAnnualDocument(currentYear, 'custom', docId)
       setCustomDocs(previous => previous.filter(doc => doc.doc_id !== docId))
       toast.success('Documento personalizzato rimosso')
-    } catch { toast.error('Documento non eliminato') }
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Documento non eliminato') }
   }
 
   const handleDeleteArchivedFile = async (fileId: string) => {
@@ -331,7 +354,7 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
         else setRagazzi(previous => previous.map(person => person.id === archived.ragazzo_id ? { ...person, ricevuta_censimento: false } : person))
       }
       toast.success('File rimosso dall’archivio')
-    } catch { toast.error('File non eliminato') }
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'File non eliminato') }
   }
 
   const toggleStatus = async (
@@ -891,9 +914,10 @@ export function PrivacyClient({ ragazzi: initialRagazzi, currentYear }: { ragazz
 
       <Dialog open={!!statusEditor} onOpenChange={open => { if (!open) setStatusEditor(null) }}>
         <DialogContent className="sm:max-w-[500px]">
-          <DialogHeader><DialogTitle className="flex items-center gap-2"><FileCheck className="h-5 w-5 text-indigo-600"/> {statusEditor?.category.label}</DialogTitle><DialogDescription>Per {statusEditor?.ragazzo.nome} {statusEditor?.ragazzo.cognome}. Puoi registrare la consegna anche senza caricare subito il file; la tabella continuerà a mostrare No File finché non viene caricato.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><FileCheck className="h-5 w-5 text-indigo-600"/> {statusEditor?.category.label}</DialogTitle><DialogDescription>Per {statusEditor?.ragazzo.nome} {statusEditor?.ragazzo.cognome}. La consegna cartacea e il file digitale sono gestiti separatamente: carica qui il documento e mantieni la spunta cartacea già registrata.</DialogDescription></DialogHeader>
           <div className="space-y-4">
-            <div className="rounded-xl border bg-slate-50 p-3 flex items-center justify-between gap-3"><div><div className="text-sm font-medium text-slate-800">Documento consegnato</div><div className="text-xs text-slate-500">La spunta verrà aggiornata nella tabella.</div></div><Button size="sm" variant={statusConsegna ? "default" : "outline"} onClick={() => setStatusConsegna(!statusConsegna)}>{statusConsegna ? '✓ Sì, consegnato' : 'No, non consegnato'}</Button></div>
+            {/tessera[ _-]*sanitaria/i.test((statusEditor?.category.key || '') + ' ' + (statusEditor?.category.label || '')) ? <div className="rounded-xl border bg-slate-50 p-3"><div className="text-sm font-medium text-slate-800">Consegna cartacea</div><div className="text-sm text-emerald-700 font-semibold mt-1">✓ Già registrata</div><p className="text-xs text-slate-500 mt-1">Questa spunta non sostituisce il file digitale.</p></div> : <div className="rounded-xl border bg-slate-50 p-3 flex items-center justify-between gap-3"><div><div className="text-sm font-medium text-slate-800">Documento consegnato</div><div className="text-xs text-slate-500">La spunta verrà aggiornata nella tabella.</div></div><Button size="sm" variant={statusConsegna ? "default" : "outline"} onClick={() => setStatusConsegna(!statusConsegna)}>{statusConsegna ? '✓ Sì, consegnato' : 'No, non consegnato'}</Button></div>}
+            {statusEditor && <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-3"><div><div className="font-medium text-sm text-slate-900">File digitale</div><p className="text-xs text-slate-600 mt-1">Carica il PDF o la foto del documento. La consegna cartacea resta indipendente.</p></div><label className="inline-flex items-center gap-2 rounded-lg bg-slate-900 text-white px-3 py-2 text-sm cursor-pointer"><Upload className="h-4 w-4"/>{categoryFileUploading ? 'Caricamento…' : 'Carica PDF o foto'}<input type="file" accept="application/pdf,image/png,image/jpeg,image/webp,image/gif,image/heic,image/heif" className="sr-only" disabled={categoryFileUploading} onChange={event => { const file = event.target.files?.[0]; if (file) void handleCategoryFileUpload(file); event.currentTarget.value = '' }}/></label>{archivedFiles.filter(file => file.ragazzo_id === statusEditor.ragazzo.id && file.tipo_documento === statusEditor.category.key).map(file => <div key={file.id} className="flex items-center justify-between gap-2 rounded-lg border bg-white p-2"><div className="min-w-0"><div className="text-xs font-medium truncate">{file.file_name}</div><div className="text-[11px] text-emerald-700">File caricato</div></div><Button size="sm" variant="ghost" className="text-rose-600" onClick={() => void handleDeleteArchivedFile(file.id)}><Trash2 className="h-4 w-4"/> Elimina</Button></div>)}{statusEditor && !archivedFiles.some(file => file.ragazzo_id === statusEditor.ragazzo.id && file.tipo_documento === statusEditor.category.key) && <p className="text-xs text-amber-700">No File: il documento digitale non è ancora stato caricato.</p>}</div>}
             {statusConsegna && statusEditor && (statusEditor.category.gestisciScadenza || /tessera[ _-]*sanitaria/i.test(`${statusEditor.category.key} ${statusEditor.category.label}`)) && (/tessera[ _-]*sanitaria/i.test(`${statusEditor.category.key} ${statusEditor.category.label}`) || !(statusEditor.category.gestisciValidita && statusValidityType === 'annual')) && <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4"><div className="font-medium text-sm text-amber-950">Data di scadenza</div><p className="text-xs text-amber-800">Inserisci la data riportata sul documento.</p><Input type="date" value={statusExpiry} onChange={event => setStatusExpiry(event.target.value)} className="bg-white"/></div>}
             {statusConsegna && statusEditor && statusEditor.category.gestisciValidita && !/tessera[ _-]*sanitaria/i.test(`${statusEditor.category.key} ${statusEditor.category.label}`) && <div className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/60 p-4"><div><div className="font-medium text-sm text-indigo-950">Periodo di validità</div><p className="text-xs text-indigo-800 mt-1">Scegli come deve essere considerato valido questo documento.</p></div>
               <Select value={statusValidityType} onValueChange={value => setStatusValidityType((value || 'annual') as 'annual' | 'range' | 'forever')}><SelectTrigger className="bg-white"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="annual">Per l’anno scout</SelectItem><SelectItem value="range">Da una data a un’altra</SelectItem><SelectItem value="forever">Senza scadenza (per sempre)</SelectItem></SelectContent></Select>
