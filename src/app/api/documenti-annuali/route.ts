@@ -1,7 +1,7 @@
-import { authorizationErrorResponse, requireAuthenticatedUser } from '@/lib/security/auth'
+import { authorizationErrorResponse, requireAuthenticatedUser, requireRole } from '@/lib/security/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { getAnnualBoy } from '@/lib/annualRoster/server'
-import { AnnualDocumentInputError, documentId, documentKind, documentYear, groupAnnualDocuments, parseAnnualDocument, type AnnualDocumentRecord } from '@/lib/annualDocumentsModel'
+import { getAnnualBoy, writeAnnualBoy } from '@/lib/annualRoster/server'
+import { AnnualDocumentInputError, documentId, documentKind, documentYear, groupAnnualDocuments, parseAnnualDocument, documentFileUrl, type AnnualDocumentRecord } from '@/lib/annualDocumentsModel'
 
 export const dynamic = 'force-dynamic'
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -20,12 +20,26 @@ export async function GET(request: Request) {
   try {
     await requireAuthenticatedUser()
     const params = new URL(request.url).searchParams
+    if (params.get('trash') === '1') {
+      await requireRole(['admin'])
+      const { data, error } = await createAdminClient().from('documenti_annuali')
+        .select('anno_scout,id,dati,deleted_at')
+        .not('deleted_at', 'is', null)
+        .eq('kind', 'file')
+        .order('deleted_at', { ascending: false })
+      if (error) throw error
+      const trashFiles = (data || []).map(row => {
+        const item = row.dati && typeof row.dati === 'object' && !Array.isArray(row.dati) ? row.dati as Record<string, unknown> : {}
+        return { ...item, id: row.id, anno_scout: row.anno_scout, deleted_at: row.deleted_at, file_url: documentFileUrl(row.anno_scout, row.id) }
+      })
+      return reply({ trashFiles })
+    }
     const year = documentYear(params.get('year'), params.has('id'))
     const db = createAdminClient()
     if (params.has('id')) {
       const id = documentId(params.get('id'))
       if (documentKind(params.get('kind')) !== 'file') throw new AnnualDocumentInputError('Tipo di documento non valido')
-      const { data, error } = await db.from('documenti_annuali').select('dati,file_url').eq('anno_scout', year).eq('kind', 'file').eq('id', id).maybeSingle()
+      const { data, error } = await db.from('documenti_annuali').select('dati,file_url').eq('anno_scout', year).eq('kind', 'file').eq('id', id).is('deleted_at', null).maybeSingle()
       if (error) throw error
       if (!data?.file_url) return reply({ error: 'File non trovato' }, 404)
       const match = data.file_url.match(/^data:([^;,]+);base64,([A-Za-z0-9+/\r\n]+={0,2})$/)
@@ -43,7 +57,7 @@ export async function GET(request: Request) {
     }
     const records: AnnualDocumentRecord[] = []
     for (let offset = 0; ; offset += 500) {
-      const { data, error } = await db.from('documenti_annuali').select('anno_scout,kind,id,dati').in('anno_scout', [year, 'legacy']).order('created_at', { ascending: false }).order('id').range(offset, offset + 499)
+      const { data, error } = await db.from('documenti_annuali').select('anno_scout,kind,id,dati').in('anno_scout', [year, 'legacy']).is('deleted_at', null).order('created_at', { ascending: false }).order('id').range(offset, offset + 499)
       if (error || !data) throw error || new Error('Documenti non disponibili')
       records.push(...data as AnnualDocumentRecord[])
       if (data.length < 500) break
@@ -62,7 +76,7 @@ export async function POST(request: Request) {
     const { data: existing, error: lookupError } = await db.from('documenti_annuali').select('dati').eq('anno_scout', item.year).eq('kind', item.kind).eq('id', item.id).maybeSingle()
     if (lookupError) throw lookupError
     if (existing?.dati && typeof existing.dati === 'object' && !Array.isArray(existing.dati) && existing.dati.ragazzo_id !== item.boyId) throw new AnnualDocumentInputError('Documento già associato a un altro ragazzo')
-    const { error } = await db.from('documenti_annuali').upsert({ anno_scout: item.year, kind: item.kind, id: item.id, dati: item.data, file_url: item.fileUrl, updated_at: new Date().toISOString() }, { onConflict: 'anno_scout,kind,id' })
+    const { error } = await db.from('documenti_annuali').upsert({ anno_scout: item.year, kind: item.kind, id: item.id, dati: item.data, file_url: item.fileUrl, deleted_at: null, updated_at: new Date().toISOString() }, { onConflict: 'anno_scout,kind,id' })
     if (error) throw error
     return reply({ ok: true, year: item.year, id: item.id })
   } catch (error) { return failure(error) }
@@ -73,19 +87,74 @@ export async function DELETE(request: Request) {
     await requireAuthenticatedUser()
     sameOrigin(request)
     const body = await input(request)
+    if (body?.action === 'empty-trash') {
+      await requireRole(['admin'])
+      const { data, error } = await createAdminClient().from('documenti_annuali').delete().not('deleted_at', 'is', null).select('id')
+      if (error) throw error
+      return reply({ ok: true, deleted: data?.length || 0 })
+    }
     const year = documentYear(body?.year, true)
     const kind = documentKind(body?.kind)
     const id = documentId(body?.id)
-    const { data: deleted, error } = await createAdminClient()
+    if (kind === 'custom') {
+      const { data: deleted, error } = await createAdminClient().from('documenti_annuali').delete().eq('anno_scout', year).eq('kind', kind).eq('id', id).select('id').maybeSingle()
+      if (error) throw error
+      if (!deleted) return reply({ error: 'Documento non trovato: aggiorna la pagina e riprova.' }, 404)
+      return reply({ ok: true, year, kind, id })
+    }
+    const { data: moved, error } = await createAdminClient()
       .from('documenti_annuali')
-      .delete()
+      .update({ deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() })
       .eq('anno_scout', year)
       .eq('kind', kind)
       .eq('id', id)
+      .is('deleted_at', null)
       .select('id')
       .maybeSingle()
     if (error) throw error
-    if (!deleted) return reply({ error: 'Documento non trovato: aggiorna la pagina e riprova.' }, 404)
-    return reply({ ok: true, year, kind, id })
+    if (!moved) return reply({ error: 'Documento non trovato: aggiorna la pagina e riprova.' }, 404)
+    return reply({ ok: true, year, kind, id, trashed: true })
+  } catch (error) { return failure(error) }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    await requireAuthenticatedUser()
+    sameOrigin(request)
+    const body = await input(request)
+    if (body?.action !== 'restore') throw new AnnualDocumentInputError('Operazione cestino non valida')
+    const year = documentYear(body?.year, true)
+    const id = documentId(body?.id)
+    const db = createAdminClient()
+    const { data, error } = await db.from('documenti_annuali')
+      .update({ deleted_at: null, updated_at: new Date().toISOString() })
+      .eq('anno_scout', year).eq('kind', 'file').eq('id', id).not('deleted_at', 'is', null)
+      .select('id,dati').maybeSingle()
+    if (error) throw error
+    if (!data) return reply({ error: 'File non trovato nel cestino.' }, 404)
+    const metadata = data.dati && typeof data.dati === 'object' && !Array.isArray(data.dati) ? data.dati as Record<string, unknown> : {}
+    const boyId = typeof metadata.ragazzo_id === 'string' ? metadata.ragazzo_id : ''
+    const documentType = typeof metadata.tipo_documento === 'string' ? metadata.tipo_documento : ''
+    try {
+      if (year !== 'legacy' && boyId && ['foglio_privacy_firmato', 'partecipazione_ci', 'scheda_medica_ci', 'partecipazione_ce', 'scheda_medica_ce', 'ricevuta_censimento'].includes(documentType)) {
+        await writeAnnualBoy(year, boyId, { [documentType]: true })
+      } else if (year !== 'legacy' && boyId) {
+        const { data: customRows, error: customError } = await db.from('documenti_annuali').select('id,dati').eq('anno_scout', year).eq('kind', 'custom')
+        if (customError) throw customError
+        const matches = (customRows || []).filter(row => {
+          const custom = row.dati && typeof row.dati === 'object' && !Array.isArray(row.dati) ? row.dati as Record<string, unknown> : {}
+          return custom.ragazzo_id === boyId && (custom.doc_id === documentType || custom.doc_id === `category_${documentType}_${boyId}` || custom.titolo === metadata.titolo_documento)
+        })
+        for (const row of matches) {
+          const custom = row.dati && typeof row.dati === 'object' && !Array.isArray(row.dati) ? row.dati as Record<string, unknown> : {}
+          const { error: saveError } = await db.from('documenti_annuali').upsert({ anno_scout: year, kind: 'custom', id: row.id, dati: { ...custom, consegnato: true } as import('@/types/database.types').Json, updated_at: new Date().toISOString() }, { onConflict: 'anno_scout,kind,id' })
+          if (saveError) throw saveError
+        }
+      }
+    } catch (syncError) {
+      await db.from('documenti_annuali').update({ deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('anno_scout', year).eq('kind', 'file').eq('id', id)
+      throw syncError
+    }
+    return reply({ ok: true, restored: id, year })
   } catch (error) { return failure(error) }
 }
