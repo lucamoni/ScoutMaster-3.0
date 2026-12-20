@@ -19,11 +19,18 @@ const fail = (error: unknown) => authorizationErrorResponse(error) || reply({ er
 function normalize(value: unknown) {
   let parsed = value
   if (typeof value === 'string') { try { parsed = JSON.parse(value) } catch { parsed = [] } }
-  const saved = Array.isArray(parsed) ? parsed : []
+  const configured = !!parsed && typeof parsed === 'object' && !Array.isArray(parsed) && (parsed as any).version === 2 && Array.isArray((parsed as any).categories)
+  const saved = configured ? (parsed as any).categories : Array.isArray(parsed) ? parsed : []
+  const system = defaults.flatMap(item => {
+    const stored = saved.find((entry: any) => entry?.key === item.key)
+    if (configured && !stored) return []
+    return [{ ...item, label: typeof stored?.label === 'string' && stored.label.trim() ? stored.label.trim().slice(0, 80) : item.label, active: stored ? stored.active !== false : true }]
+  })
   const custom = saved.filter((item: any) => item && typeof item.key === 'string' && typeof item.label === 'string' && !defaults.some(d => d.key === item.key) && /^[a-z0-9_]{3,60}$/.test(item.key) && item.label.trim().length > 0 && item.label.length <= 80)
     .map((item: any) => ({ key: item.key, label: item.label.trim(), system: false, active: item.active !== false }))
-  const activeByKey = new Map(saved.filter((item: any) => item && typeof item.key === 'string').map((item: any) => [item.key, item.active !== false]))
-  return [...defaults.map(item => ({ ...item, active: activeByKey.has(item.key) ? activeByKey.get(item.key) as boolean : true })), ...custom]
+  const result = [...system, ...custom]
+  const order = new Map(saved.filter((item: any) => item && typeof item.key === 'string').map((item: any, index: number) => [item.key, index]))
+  return result.sort((a, b) => (order.get(a.key) ?? 10000) - (order.get(b.key) ?? 10000))
 }
 
 export async function GET() {
@@ -46,8 +53,8 @@ export async function POST(request: Request) {
     if (readError) throw readError
     const db = createAdminClient()
     const result = existing
-      ? await db.from('impostazioni').update({ valore: JSON.stringify(categories) }).eq('chiave', KEY)
-      : await db.from('impostazioni').insert({ chiave: KEY, valore: JSON.stringify(categories) })
+      ? await db.from('impostazioni').update({ valore: JSON.stringify({ version: 2, categories }) }).eq('chiave', KEY)
+      : await db.from('impostazioni').insert({ chiave: KEY, valore: JSON.stringify({ version: 2, categories }) })
     if (result.error) throw result.error
     return reply({ categories })
   } catch (error) { return fail(error) }
