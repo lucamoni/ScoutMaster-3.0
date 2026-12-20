@@ -64,7 +64,7 @@ it('consente all’aiuto le operazioni senza usare impostazioni di sistema e iso
   expect(records.get('2026-2027|custom|same-id')?.dati).toMatchObject({ consegnato: false })
   expect((await DELETE(request({ year: '2026-2027', kind: 'custom', id: 'same-id' }, 'DELETE'))).status).toBe(200)
   expect(records.has('2025-2026|custom|same-id')).toBe(true)
-  expect(records.get('2026-2027|custom|same-id')?.deleted_at).toBeTruthy()
+  expect(records.has('2026-2027|custom|same-id')).toBe(false)
   expect(records.get('legacy|file|old')?.file_url).toBe('data:application/pdf;base64,JVBERi0=')
   expect(tables.every(table => table === 'documenti_annuali')).toBe(true)
 })
